@@ -1,0 +1,34 @@
+const prefix = 'schedule-shell-';
+const cacheName = prefix + 'v2';
+const shell = [
+  '/', '/index.html', '/css/styles.css', '/manifest.json',
+  '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/reminders.svg',
+  '/js/app.js', '/js/ui.js', '/js/icons.js', '/js/install.js', '/js/config.js',
+  '/js/examples.js', '/js/businesses.js', '/js/data.js', '/js/data-local.js',
+  ...['dates', 'slots', 'phone', 'photos', 'templates', 'export'].map(name => '/js/lib/' + name + '.js'),
+  ...['today', 'enquiries', 'calendar', 'customers', 'settings', 'job-detail', 'new-job', 'picker']
+    .map(name => '/js/screens/' + name + '.js')
+];
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(shell)));
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) {
+      if (key.startsWith(prefix) && key !== cacheName) await caches.delete(key);
+    }
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin || !shell.includes(url.pathname)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(cacheName);
+    return await cache.match(url.pathname) || fetch(request);
+  })());
+});

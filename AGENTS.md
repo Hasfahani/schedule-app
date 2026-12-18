@@ -45,6 +45,8 @@ Wait for explicit approval before starting the next phase.
   fictional sample data, localStorage and reset separate per business. Allow
   `?business=fixwerk` and `?business=plumber` only in demo mode. Never mix live
   data with demo storage or fall back to demo after a live request fails.
+  Default to Fixwerk. Both the Binfet GitHub repo and the local klempner-demo
+  folder are read-only references. Never change, commit or push to either.
 - Provide manifest.json, SVG and 192/512 PNG icons and a configured theme colour.
   Cache only allowlisted static shell files in the service worker. Never cache
   Supabase, photo, signed URL or `/api` requests.
@@ -90,6 +92,8 @@ Wait for explicit approval before starting the next phase.
   (business_id, status). Store appointment_date as date, slot times as HH:MM,
   fee as numeric and raw_enquiry as JSONB. Use only neu, geplant, warten_auf_teil,
   erledigt and abgesagt. Keep done_by (selbst/partner) and partner_name internal.
+- Store jobs.reminder_sent_at as nullable timestamptz. Clear it on changes to
+  appointment_date, slot_start or slot_end in both adapters and the SQL trigger.
 - Compress photos in the browser to JPEG with longest side at most 1600 px.
   Use the private job-photos bucket, path `{business_id}/{job_id}/{uuid}.jpg`,
   tenant-scoped object policies and signed URLs for viewing.
