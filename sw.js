@@ -1,10 +1,10 @@
 const prefix = 'schedule-shell-';
-const cacheName = prefix + 'v5';
+const cacheName = prefix + 'v6';
 const shell = [
   '/', '/index.html', '/css/styles.css', '/manifest.json',
   '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/visit.svg',
   '/js/app.js', '/js/ui.js', '/js/icons.js', '/js/install.js', '/js/config.js',
-  '/js/examples.js', '/js/businesses.js', '/js/data.js', '/js/data-local.js',
+  '/js/examples.js', '/js/businesses.js', '/js/data.js', '/js/data-local.js', '/js/data-supabase.js', '/js/auth.js', '/js/network.js',
   ...['dates', 'slots', 'phone', 'photos', 'templates', 'export'].map(name => '/js/lib/' + name + '.js'),
   ...['today', 'enquiries', 'calendar', 'customers', 'settings', 'job-detail', 'new-job', 'picker']
     .map(name => '/js/screens/' + name + '.js')
@@ -29,6 +29,13 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== self.location.origin || !shell.includes(url.pathname)) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
+    if (url.pathname === '/js/config.js') {
+      try {
+        const response = await fetch(request, { cache: 'no-cache' });
+        if (response.ok) await cache.put(url.pathname, response.clone());
+        return response;
+      } catch { return cache.match(url.pathname); }
+    }
     return await cache.match(url.pathname) || fetch(request);
   })());
 });

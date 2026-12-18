@@ -1,8 +1,8 @@
-export async function install({ business, businessId }) {
+export async function install({ business, businessId, demo }) {
   if ('serviceWorker' in navigator) await navigator.serviceWorker.register('/sw.js');
   const manifest = await (await fetch('/manifest.json')).json();
   const absolute = path => new URL(path, location.origin).href;
-  manifest.start_url = absolute('/?demo=1&business=' + businessId);
+  manifest.start_url = absolute(demo ? '/?demo=1&business=' + businessId : '/');
   manifest.id = manifest.start_url;
   manifest.scope = absolute('/');
   manifest.name = business.name + ' · Terminplaner';

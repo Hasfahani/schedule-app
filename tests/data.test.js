@@ -9,7 +9,7 @@ function setup() {
     getItem: key => values.get(key),
     setItem: (key, value) => values.set(key, value)
   };
-  const open = query => openData(new URLSearchParams(query), storage);
+  const open = query => openData(new URLSearchParams(query), storage, false);
   return { storage, open, data: open('').data };
 }
 

@@ -1,4 +1,5 @@
 :root {
+  --brand: #31465c;
   color-scheme: light dark;
   --bg: #f5f5f4;
   --paper: #fff;
@@ -360,4 +361,21 @@ details[open] > summary::after { transform: rotate(225deg); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none; animation: none; }
   :is(button,a,summary,.custom-date):active { transform: none; }
+}
+
+nav:empty, #bar:empty { display: none; }
+.account {
+  max-width: 400px; margin: max(8vh, env(safe-area-inset-top)) auto var(--s8);
+  padding: var(--s6);
+}
+.account .inline { color: var(--accent); }
+.account svg { width: var(--screen); height: var(--screen); }
+.connection {
+  flex: none; display: flex; align-items: center; justify-content: center;
+  padding: var(--s2) var(--left); gap: var(--s3);
+  background: var(--paper); color: var(--amber); font-weight: var(--bold);
+}
+.connection button { text-decoration: underline; }
+button:disabled, a[aria-disabled=true] {
+  background: var(--bg); color: var(--muted); cursor: not-allowed; transform: none;
 }

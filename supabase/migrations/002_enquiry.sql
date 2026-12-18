@@ -1,51 +1,6 @@
--- Standalone intake prerequisites for a project that has not run Phase 2 yet.
--- Both tables stay closed to browser roles until authenticated policies exist.
+-- Apply after 001_schema.sql. Only the website's server can submit enquiries.
 begin;
 
-create table if not exists public.customers (
-  id uuid primary key default gen_random_uuid(),
-  business_id text not null,
-  created_at timestamptz not null default now(),
-  name text not null,
-  phone text not null,
-  email text not null default '',
-  street text not null default '',
-  zip text not null default '',
-  city text not null default '',
-  area text not null default '',
-  language text not null default 'de' check (language in ('de', 'en')),
-  notes text not null default '',
-  unique (business_id, phone),
-  unique (business_id, id)
-);
-
-create table if not exists public.jobs (
-  id uuid primary key default gen_random_uuid(),
-  business_id text not null,
-  customer_id uuid not null,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  service text not null default '',
-  brand text not null default '',
-  model text not null default '',
-  problem text not null default '',
-  source text not null,
-  status text not null default 'neu'
-    check (status in ('neu', 'geplant', 'warten_auf_teil', 'erledigt', 'abgesagt')),
-  appointment_date date,
-  slot_start text,
-  slot_end text,
-  reminder_sent_at timestamptz,
-  fee numeric(10,2),
-  done_by text not null default 'selbst' check (done_by in ('selbst', 'partner')),
-  partner_name text not null default '',
-  work_notes text not null default '',
-  raw_enquiry jsonb,
-  foreign key (business_id, customer_id) references public.customers (business_id, id)
-);
-
-alter table public.customers enable row level security;
-alter table public.jobs enable row level security;
 grant select, insert, update on public.customers to service_role;
 grant select, insert on public.jobs to service_role;
 

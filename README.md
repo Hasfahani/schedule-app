@@ -1,21 +1,110 @@
-# Scheduling app · Website enquiries
+# Planer · Scheduling and website enquiries
 
-The website's server-side form handler posts to `/api/enquiry`. One Supabase RPC
-checks for duplicates, upserts a customer by business and normalized phone and
-creates a `neu` job. The emailed enquiry remains independent of this integration.
+The same app serves Fixwerk and Binfet. The browser uses a persistent Supabase
+session and reads the signed-in user's profile before showing business data.
+The website's server-side handler posts to `/api/enquiry`. One transaction
+deduplicates the enquiry, updates the customer and creates a `neu` job.
 
-This checkout still runs the browser app in **local demo mode**. Use Supabase
-to verify incoming jobs until Phase 2 adds authenticated reads. A fresh Fixwerk
-demo shows a fictional Google Ads enquiry under **Anfragen → Lena Fischer**.
-Existing local data is left alone. Demo and database records never mix.
+- **Demo** runs with empty browser settings or `/?demo=1`. Fixwerk is the default.
+  Use `/?demo=1&business=plumber` for Binfet. Data stays in separate browser
+  storage per business. Demo works offline after the first successful load.
+- **Live** runs at `/` with both public settings filled in. The `business` URL
+  parameter has no effect. Failed requests never switch the app to demo.
+  A live installation starts at `/`. An earlier demo shortcut still opens demo.
+  Check **Einstellungen** for the business, mode, version and **Abmelden**.
 
-## Database setup
+## Set up Supabase and sign in
 
-In the intended Supabase project, open **SQL Editor → New query**, paste
-[the intake SQL](supabase/enquiry.sql) and run it once. It creates the customers
-and jobs tables if missing, enables RLS, and permits only `service_role` to call
-`receive_enquiry` through the API. It does not grant browser access. Keep the
-function and its index when adding Phase 2. Use a separate test project for trials.
+Use one dedicated project for both businesses. If the project already ran the
+standalone Phase 3 intake SQL, start at step 2 in that same project. Keep the
+existing customers and jobs. Run each numbered migration **once**, in order.
+
+1. In the [Supabase dashboard](https://supabase.com/dashboard), click **New project**.
+   Choose your organization, enter a name, generate a database password and save it
+   securely. Under **Region**, select the specific [Central EU (Frankfurt)
+   region](https://supabase.com/docs/guides/platform/regions) (`eu-central-1`).
+   Leave the Data API enabled. Click **Create new project** and wait for setup.
+2. Open **SQL Editor → New query**. Paste all of
+   [001_schema.sql](supabase/migrations/001_schema.sql) and click **Run**.
+   Wait for success. Open another **New query**, paste all of
+   [002_enquiry.sql](supabase/migrations/002_enquiry.sql) and click **Run**.
+   Use the default `postgres` role. Stop on any SQL error.
+3. Go to **Storage → Buckets → job-photos**. Confirm that **Public bucket**
+   is off and the allowed type is `image/jpeg`. The first migration creates
+   the bucket, its [object policies](https://supabase.com/docs/guides/storage/security/access-control)
+   and the [Realtime publication](https://supabase.com/docs/guides/realtime/postgres-changes).
+   In **Database → Publications → supabase_realtime**, check that `public.jobs` is enabled.
+4. Open **Authentication → Sign In / Providers**. In [user signups](https://supabase.com/docs/guides/auth/general-configuration),
+   turn off **Allow new users to sign up**. Keep anonymous sign-ins off and
+   the Email provider enabled. Click **Save changes**.
+5. Under **Authentication → URL Configuration**, set **Site URL** to
+   `https://YOUR-PAGES-PROJECT.pages.dev/`, replacing the placeholder with your
+   actual scheduler address. Click **Save changes**. Under **Redirect URLs → Add URL**
+   add that same exact URL with the trailing slash. The app requests the root of
+   its current origin for password resets. For local testing add `http://127.0.0.1:8076/`.
+   When the domain changes, return here, update **both** entries and remove
+   unused addresses. Use the planner URL, separate from the website form URL.
+   See [Auth redirects](https://supabase.com/docs/guides/auth/redirect-urls).
+6. In **Authentication → Users → Add user → Create new user**, enter the
+   Fixwerk email and a strong password. Select **Auto Confirm User**, click
+   **Create user**, open the user and copy the **User UID**.
+7. In **SQL Editor → New query**, replace `PASTE-USER-UID` below with that UUID
+   and click **Run**. Only an administrator assigns businesses. For Binfet use
+   a different user and `plumber`.
+
+   ```sql
+   insert into public.profiles (user_id, business_id)
+   values ('PASTE-USER-UID'::uuid, 'fixwerk');
+   ```
+
+8. Copy the project URL from **Connect** and the **anon public** key from
+   **Project Settings → API Keys → Legacy API Keys**. See [Supabase API keys](https://supabase.com/docs/guides/getting-started/api-keys).
+   In [js/config.js](js/config.js), replace the two empty strings. Leave the version line intact.
+
+   ```js
+   export const SUPABASE_URL = 'https://PROJECT_REF.supabase.co';
+   export const SUPABASE_ANON_KEY = 'PASTE-ANON-PUBLIC-KEY';
+   ```
+
+   This file is public. **Never put a service key, database password or form
+   secret here.** Cloudflare function bindings do not fill in static JS files.
+   Save the file and serve the updated app. A hosted copy needs a new deployment.
+9. In **SQL Editor → New query**, paste [rls_test.sql](supabase/tests/rls_test.sql)
+   and click **Run** as `postgres`. Expect success with no rows. The script creates
+   temporary test users, checks reads, writes, photo access and blocked profile
+   changes in both directions, checks anonymous denial and rolls everything back.
+   Run [enquiry_test.sql](supabase/tests/enquiry_test.sql) in a second query to
+   verify intake. Investigate any exception before entering customer data.
+10. For [password resets](https://supabase.com/docs/guides/auth/passwords), the default
+    Supabase mailer only sends to members of the project's organization.
+    For the technician's external address, open **Authentication → SMTP Settings**,
+    enable [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp), enter your
+    provider's credentials and verified sender, then save. Keep the standard
+    password recovery email link.
+
+## Check the live app
+
+From the repository root, run `python -m http.server 8076 --bind 127.0.0.1`
+and open `http://127.0.0.1:8076/` for local browser testing. Keep secrets
+outside this directory. Use the HTTPS Pages address on a phone.
+
+- Sign in at **Planer** and reload. Check the name and **Live** in **Einstellungen**.
+  Sign out, choose **Passwort vergessen**, open the emailed link, set a password
+  and verify it by signing out and in again.
+- Leave **Anfragen** open and send the sample request below using the same project's
+  server credentials. Check the toast, count, source, landing page and customer
+  history. Repeating the phone within ten minutes must leave the count unchanged.
+  Background the app, send another number and return to check the fallback refresh.
+- Save a job, add a photo and check it again after reloading. The browser compresses
+  each JPEG to at most 1600 px on its longest edge. Private links last 15 minutes.
+  The JSON export includes image data. Protect downloads as customer records.
+- Start a new job, type a name and phone, then enable airplane mode. Check the
+  banner and disabled save button. Reconnect and save the same draft. Keep the
+  form open until it saves. Live drafts are held in memory only.
+- Schedule tomorrow, mark a reminder and move the time. The reminder should be
+  open again. Check `/?demo=1` separately for fictional data.
+
+## Website enquiry handling
 
 A transaction lock serializes submissions for the same business and normalized
 phone. The indexed `jobs.enquiry_phone` keeps that original phone even if the
@@ -90,7 +179,7 @@ does not enable CORS and rejects requests carrying Origin or Sec-Fetch-Site.
 ## Local verification with PowerShell
 
 Run `node --test` in the repo for dependency-free tests. In the test project's
-SQL Editor, run [tests/enquiry.sql](tests/enquiry.sql) after the intake SQL to
+SQL Editor, run [enquiry_test.sql](supabase/tests/enquiry_test.sql) after both migrations to
 check real inserts, role restrictions, the ten-minute boundary, reuse and
 tenant separation. It rolls back all test records.
 
@@ -142,7 +231,7 @@ Check the result in SQL Editor. The two successful responses above should
 produce one row for a fresh test number.
 
 ```sql
-select j.id, j.status, j.source, j.raw_enquiry->>'page_url' as landing_page,
+select j.id, j.status, j.source, j.page_url as landing_page,
        j.customer_id, c.name, c.phone
 from public.jobs j join public.customers c
   on c.business_id = j.business_id and c.id = j.customer_id

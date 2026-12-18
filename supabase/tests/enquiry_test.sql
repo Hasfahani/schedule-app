@@ -1,4 +1,4 @@
--- Run in a test database after supabase/enquiry.sql. All test rows roll back.
+-- Run in a test database after both migrations. All test rows roll back.
 begin;
 do $$
 declare
@@ -20,6 +20,7 @@ begin
   if result <> '{"ok":true}' or not exists (
     select 1 from public.jobs where business_id = biz and customer_id = cid
       and status = 'neu' and source = 'Google Ads' and raw_enquiry = raw
+      and gclid = 'test' and page_url = raw->>'page_url'
   ) then raise exception 'Customer or job missing'; end if;
 
   update public.jobs set created_at = now() - interval '9 minutes 59 seconds', status = 'erledigt' where business_id = biz;

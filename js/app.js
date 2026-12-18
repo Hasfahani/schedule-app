@@ -1,6 +1,9 @@
-import { openData } from './data.js';
+import { openData, openLive, subscribeJobs } from './data.js';
+import { authenticate } from './auth.js';
+import { ConnectionError } from './data-supabase.js';
+import { monitorConnection, networkFailure, realtimeConnection, syncNetwork } from './network.js';
 import { today, berlinTime } from './lib/dates.js';
-import { h, box, btn, span, statuses } from './ui.js';
+import { h, box, btn, span, statuses, gallery } from './ui.js';
 import { icon } from './icons.js';
 import { todayScreen } from './screens/today.js';
 import { enquiries } from './screens/enquiries.js';
@@ -29,8 +32,12 @@ function notify(text, undo) {
   notice.replaceChildren(span('', text));
   if (undo) notice.append(btn([icon('undo'), 'Rückgängig'], () => {
     notice.hidden = true;
-    run(undo);
-  }, 'plain'));
+    run(async () => {
+      if (ctx.beforeClose) await ctx.beforeClose();
+      await undo();
+    });
+  }, 'plain', { 'data-write': true }));
+  syncNetwork();
   notice.hidden = false;
   timer = setTimeout(() => { notice.hidden = true; }, undo ? 7000 : 4000);
 }
@@ -50,14 +57,22 @@ function ask(text, action) {
 }
 
 async function run(action, button) {
-  if (button) button.disabled = true;
+  if (button) {
+    button.setAttribute('aria-busy', 'true');
+    button.disabled = true;
+  }
   try {
     await action();
   } catch (error) {
+    if (error instanceof ConnectionError) return networkFailure();
     notify(error instanceof TypeError || error instanceof DOMException
       ? 'Daten nicht verfügbar. Bitte Verbindung und Browserspeicher prüfen.' : error.message);
   } finally {
-    if (button) button.disabled = false;
+    if (button) {
+      button.removeAttribute('aria-busy');
+      button.disabled = false;
+    }
+    syncNetwork();
   }
 }
 
@@ -70,6 +85,7 @@ function show(title, content) {
   dialog.replaceChildren(box('sheet-head', h('h2', { id: 'sheet-title', tabindex: '-1' }, title),
     btn(icon('close'), close, 'plain', { 'aria-label': 'Schließen' })), content);
   if (!dialog.open) dialog.showModal();
+  syncNetwork();
   dialog.scrollTop = 0;
   document.querySelector('#sheet-title').focus();
 }
@@ -81,7 +97,7 @@ function close() {
     ctx.dirty = false;
     ctx.beforeClose = null;
     ctx.detailId = null;
-    if (dialog.contains(notice) && notice.querySelector('button')) document.body.append(notice);
+    if (dialog.contains(notice)) document.body.append(notice);
     dialog.close();
     dialog.replaceChildren();
   });
@@ -98,6 +114,7 @@ const ctx = {
   showCustomer(id) { ctx.customerId = id; ctx.go('customer'); },
   detail(id, preview = false) {
     ctx.detailId = id;
+    ctx.preview = preview;
     const job = ctx.jobs.find(j => j.id === id);
     show(ctx.customer(job.customer_id).name, detail(ctx, job, preview));
   },
@@ -136,18 +153,46 @@ const ctx = {
     main.scrollTop = 0;
     main.focus({ preventScroll: true });
   },
-  async refresh(page) {
-    [ctx.jobs, ctx.customers, ctx.photos] = await Promise.all([
-      ctx.data.listJobs(), ctx.data.listCustomers(), ctx.data.listPhotos()
-    ]);
-    ctx.newCount = ctx.jobs.filter(j => j.status === 'neu').length;
-    if (page) ctx.go(page);
-    else render();
+  refresh(page) {
+    // Serialize foreground, write and Realtime refreshes so old responses cannot win.
+    const next = refreshQueue.then(() => reload(page));
+    refreshQueue = next.catch(() => {});
+    return next;
   }
 };
 
+let refreshQueue = Promise.resolve();
+async function reload(page) {
+  const before = ctx.jobs;
+  const jobs = await ctx.data.listJobs();
+  // Read customers after jobs so a concurrently inserted job always has a name.
+  const [customers, photos] = await Promise.all([ctx.data.listCustomers(), ctx.data.listPhotos()]);
+  Object.assign(ctx, { jobs, customers, photos, newCount: jobs.filter(j => j.status === 'neu').length });
+  networkFailure(false);
+  if (page) ctx.go(page);
+  else render();
+  if (ctx.demo || !before) return;
+  const existing = new Map(before.map(job => [job.id, job]));
+  // Updating the lists must never replace a draft, slot choice or unsaved notes.
+  const active = jobs.find(job => job.id === ctx.detailId);
+  if (active && !ctx.dirty && !dialog.querySelector('textarea:focus') && active.updated_at !== existing.get(active.id)?.updated_at) {
+    ctx.detail(active.id, ctx.preview && active.status === 'geplant');
+  } else if (active) {
+    dialog.querySelector('.photos')?.replaceWith(gallery(ctx, active.id));
+  }
+  const enquiry = jobs.find(job => job.status === 'neu' && job.enquiry_phone && !existing.has(job.id));
+  if (enquiry) notify('Neue Anfrage: ' + ctx.customer(enquiry.customer_id).name);
+}
+
 function render() {
+  const search = main.querySelector('input[type=search]:focus');
+  const caret = search?.selectionStart;
   main.replaceChildren(pages[ctx.page](ctx, ctx.customerId));
+  if (search) {
+    const field = main.querySelector('input[type=search]');
+    field?.focus({ preventScroll: true });
+    field?.setSelectionRange(caret, caret);
+  }
   nav.replaceChildren(...tabs.map(([page, symbol, label]) => {
     const active = page === ctx.page || (page === 'customers' && ctx.page === 'customer');
     const badge = page === 'enquiries' && ctx.newCount > 0 && span('badge', ctx.newCount);
@@ -155,10 +200,24 @@ function render() {
       'aria-current': active ? 'page' : null
     });
   }), btn([icon('plus'), span('add-text', 'Neuer Auftrag')], () => ctx.form(), 'solid add', { 'aria-label': 'Neuer Auftrag' }));
+  syncNetwork();
 }
 
 async function start() {
   Object.assign(ctx, openData(new URLSearchParams(location.search)));
+  let client;
+  if (!ctx.demo) {
+    monitorConnection(() => {
+      if (ctx.jobs) run(() => ctx.refresh());
+      else if (main.querySelector('.account')) networkFailure(false);
+      else if (main.querySelector('.retry')) location.reload();
+    });
+    const auth = await authenticate(main);
+    client = auth.client;
+    ctx.logout = auth.logout;
+    main.replaceChildren(box('skeleton', box(''), box(''), box('')));
+    Object.assign(ctx, await openLive(client, auth.user.id));
+  }
   const b = ctx.business;
   document.title = b.name + ' · Terminplaner';
   document.documentElement.lang = b.language;
@@ -169,9 +228,18 @@ async function start() {
     span('logo', icon(b.logo)),
     box('identity', h('strong', {}, b.flags.compact ? b.name : b.shortName),
       span('subtitle', b.flags.compact ? 'Terminplaner' : b.name.slice(b.shortName.length).trim())),
-    span('demo', 'Demo'),
+    ctx.demo && span('demo', 'Demo'),
     btn(icon('settings'), () => ctx.go('settings'), 'plain gear', { 'aria-label': 'Einstellungen' })));
   await ctx.refresh();
+  if (client) {
+    const refresh = () => run(() => ctx.refresh());
+    const unsubscribe = subscribeJobs(client, ctx.businessId, refresh, realtimeConnection);
+    window.addEventListener('pagehide', event => { if (!event.persisted) unsubscribe(); });
+    // Renew short-lived photo links while the app stays open.
+    setInterval(() => {
+      if (!document.hidden && navigator.onLine && ctx.photos.length) refresh();
+    }, 840000);
+  }
   install(ctx).catch(() => notify('Offline-Installation nicht verfügbar.'));
   let current = today();
   let minute = berlinTime();
@@ -183,13 +251,22 @@ async function start() {
     } else if (minute !== berlinTime() && ['today', 'enquiries'].includes(ctx.page) && !dialog.open) {
       minute = berlinTime();
       main.replaceChildren(pages[ctx.page](ctx));
+      syncNetwork();
     }
   }
   setInterval(checkDate, 60000);
-  document.addEventListener('visibilitychange', checkDate);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (!ctx.demo && current === today()) run(() => ctx.refresh());
+    else checkDate();
+  });
 }
 start().catch(error => {
-  main.replaceChildren(box('stack narrow', error instanceof DOMException
+  if (error instanceof ConnectionError) networkFailure();
+  main.replaceChildren(box('stack narrow retry', !ctx.demo
+    ? (error.message?.startsWith('Kein Betrieb') ? error.message : 'Laden fehlgeschlagen. Bitte Verbindung und Anmeldung prüfen.')
+    : error instanceof DOMException
     ? 'Bitte den Browserspeicher freigeben, um die Demo zu starten.' : 'Laden fehlgeschlagen. ' + error.message,
-    btn('Erneut versuchen', () => location.reload())));
+    btn('Erneut versuchen', () => location.reload()),
+    ctx.logout && btn('Abmelden', () => run(ctx.logout), 'plain')));
 });

@@ -86,14 +86,15 @@ export function jobForm(ctx, job = {}, initial = {}) {
   if (business.brands.length) {
     form.append(chips('brand', 'Marke', [{ items: business.brands }], job.brand, () => {}).el);
   }
-  form.append(area.el, more, box('footer', h('button', { type: 'submit', class: 'solid' }, icon('done'), 'Auftrag speichern')));
+  form.append(area.el, more, box('footer', h('button', { type: 'submit', class: 'solid', 'data-write': true }, icon('done'), 'Auftrag speichern')));
 
   const get = key => form.elements.namedItem(key);
   async function lookup() {
     const number = normalizePhone(get('phone').value);
     match.replaceChildren();
     if (!number) return;
-    const existing = await ctx.data.findCustomerByPhone(number);
+    const existing = ctx.demo ? await ctx.data.findCustomerByPhone(number)
+      : ctx.customers.find(c => c.phone === number);
     if (!existing || customerId === existing.id || normalizePhone(get('phone').value) !== number) return;
     match.append(btn(existing.name + ' übernehmen', () => {
       customerId = existing.id;
@@ -112,6 +113,8 @@ export function jobForm(ctx, job = {}, initial = {}) {
   }, true);
   form.onsubmit = event => {
     event.preventDefault();
+    const button = form.querySelector('[type=submit]');
+    if (button.disabled) return;
     ctx.run(async () => {
       const values = new FormData(form);
       const pick = keys => Object.fromEntries(keys.map(k => [k, String(values.get(k) || '').trim()]));
@@ -126,14 +129,24 @@ export function jobForm(ctx, job = {}, initial = {}) {
       }
       const status = !job.status || ['neu', 'geplant'].includes(job.status)
         ? (planned ? 'geplant' : 'neu') : job.status;
-      const saved = await ctx.data.saveJob({
-        id: job.id, ...fields, ...date, status, fee: fee.value === '' ? null : Number(fee.value)
-      }, customer);
-      ctx.dirty = false;
-      await ctx.refresh();
-      ctx.detail(saved.id, planned && status === 'geplant');
-      if (job.id && status !== job.status) ctx.offerUndo(job, saved);
-    }, event.submitter);
+      form.inert = true;
+      try {
+        const saved = await ctx.data.saveJob({
+          id: job.id, ...fields, ...date, status, fee: fee.value === '' ? null : Number(fee.value)
+        }, customer);
+        // If the write succeeded but the following reload fails, retry as an edit.
+        const wasEdit = Boolean(job.id);
+        job = { ...job, id: saved.id };
+        customerId = saved.customer_id;
+        await ctx.refresh();
+        if (!form.isConnected) return;
+        ctx.dirty = false;
+        ctx.detail(saved.id, planned && status === 'geplant');
+        if (wasEdit && status !== job.status) ctx.offerUndo(job, saved);
+      } finally {
+        form.inert = false;
+      }
+    }, button);
   };
   return form;
 }

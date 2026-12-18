@@ -1,4 +1,5 @@
 import { h, box, btn, span, money, serviceLine, call, route, gallery, statusPill, whatsapp, landingPage } from '../ui.js';
+import { syncNetwork } from '../network.js';
 import { icon } from '../icons.js';
 import { shortDay } from '../lib/dates.js';
 import { slotLabel } from '../lib/slots.js';
@@ -15,13 +16,19 @@ export function detail(ctx, job, preview) {
   const work = h('textarea', { rows: 2, placeholder: 'Material, ausgeführte Arbeiten …' }, job.work_notes);
   const noteState = span('caption');
   work.oninput = () => { ctx.dirty = true; noteState.textContent = ''; };
-  const saveNotes = async () => {
+  let pending;
+  async function saveNotes() {
+    if (pending) await pending;
     if (work.value === job.work_notes) return;
-    await ctx.data.saveJob({ id: job.id, work_notes: work.value });
-    job.work_notes = work.value;
-    noteState.textContent = 'Gespeichert ✓';
-    await ctx.refresh();
-  };
+    const value = work.value;
+    pending = ctx.data.saveJob({ id: job.id, work_notes: value });
+    try {
+      await pending;
+      job.work_notes = value;
+      if (work.value === value) noteState.textContent = 'Gespeichert ✓';
+      await ctx.refresh();
+    } finally { pending = null; }
+  }
   work.onchange = () => ctx.run(saveNotes);
   ctx.beforeClose = saveNotes;
 
@@ -33,11 +40,19 @@ export function detail(ctx, job, preview) {
     landingPage(job),
     job.done_by === 'partner' && span('internal', icon('lock'), 'Partner · nur intern', job.partner_name && ' · ' + job.partner_name)));
 
-  const save = changes => ctx.changeStatus(job, { ...changes, work_notes: work.value });
+  const save = changes => ctx.run(async () => {
+    if (el.inert) return;
+    el.inert = true;
+    try {
+      if (pending) await pending;
+      const patch = work.value === job.work_notes ? changes : { ...changes, work_notes: work.value };
+      await ctx.changeStatus(job, patch);
+    } finally { el.inert = false; }
+  });
   const assignment = picker(ctx, job);
   const book = btn([icon('calendar'), fresh ? 'Termin geben' : 'Termin speichern'], () => ctx.run(() =>
-    save({ ...assignment.value(), status: 'geplant' })), 'solid book-save');
-  const finish = btn([icon('done'), 'Erledigt'], () => save({ status: 'erledigt' }), 'solid finish');
+    save({ ...assignment.value(), status: 'geplant' })), 'solid book-save', { 'data-write': true });
+  const finish = btn([icon('done'), 'Erledigt'], () => save({ status: 'erledigt' }), 'solid finish', { 'data-write': true });
   const actions = box('footer job-actions');
   const booking = h('details', {}, h('summary', {}, scheduled ? 'Termin verschieben' : 'Termin festlegen'),
     assignment.el);
@@ -50,6 +65,7 @@ export function detail(ctx, job, preview) {
       booking.open = true;
       booking.scrollIntoView({ block: 'center' });
     }, 'soft'), finish);
+    syncNetwork();
   }
   if (fresh) el.append(assignment.el);
   if (scheduled || completed) {
@@ -74,7 +90,7 @@ export function detail(ctx, job, preview) {
   const photos = box('stack', gallery(ctx, job.id));
   function photoInput(camera) {
     const file = h('input', { type: 'file', hidden: true, accept: 'image/*', capture: camera ? 'environment' : null });
-    const button = btn([icon(camera ? 'camera' : 'photo'), camera ? 'Kamera' : 'Galerie'], () => file.click());
+    const button = btn([icon(camera ? 'camera' : 'photo'), camera ? 'Kamera' : 'Galerie'], () => file.click(), '', { 'data-write': true });
     file.onchange = () => ctx.run(async () => {
       if (!file.files.length) return;
       let jpeg;
@@ -95,6 +111,7 @@ export function detail(ctx, job, preview) {
   if (job.status !== 'warten_auf_teil') changes.append(btn('Wartet auf Teil', () => save({ status: 'warten_auf_teil' })));
   if (fresh) changes.append(finish);
   if (job.status !== 'abgesagt') changes.append(btn('Absagen', () => save({ status: 'abgesagt' })));
+  for (const button of changes.children) button.dataset.write = '';
   el.append(h('details', {}, h('summary', {}, 'Status ändern'), changes), actions);
   showActions();
   return el;

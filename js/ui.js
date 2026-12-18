@@ -35,7 +35,9 @@ export const jobsOn = (jobs, date) => jobs.filter(j => j.appointment_date === da
 export function whatsapp(ctx, job, kind, label, cls, onclick) {
   const customer = ctx.customer(job.customer_id);
   const text = kind ? message(ctx.business, kind, customer, job) : '';
-  return link([icon('wa'), label], waLink(customer.phone, text), cls, onclick);
+  const action = link([icon('wa'), label], waLink(customer.phone, text), cls, onclick);
+  if (onclick) action.dataset.write = '';
+  return action;
 }
 
 
@@ -43,7 +45,7 @@ const symbols = { neu: 'inbox', geplant: 'calendar', warten_auf_teil: 'part', er
 export const statusPill = status => span('status ' + status, icon(symbols[status]), statuses[status]);
 
 export function landingPage(job) {
-  const raw = job.raw_enquiry?.page_url;
+  const raw = Array.isArray(job.raw_enquiry?.page_url) ? job.raw_enquiry.page_url : job.page_url ?? job.raw_enquiry?.page_url;
   const value = Array.isArray(raw) ? raw[0] : raw;
   if (typeof value !== 'string' || !value.trim()) return null;
   try {
@@ -96,6 +98,7 @@ export function timeline(ctx, jobs) {
 
 export function gallery(ctx, id) {
   return box('photos', ctx.photos.filter(p => p.job_id === id).map(p => {
+    if (!p.path) return span('caption', 'Foto nicht verfügbar');
     const img = h('img', { src: p.path, alt: 'Auftragsfoto' });
     return btn(img, () => {
       const viewer = h('dialog', { class: 'viewer' }, btn('Schließen', () => viewer.close()),

@@ -15,7 +15,7 @@ Wait for explicit approval before starting the next phase.
    model, and establish these rules and ignore patterns.
 1. Implement both businesses, all screens and flows in demo mode, the installable
    PWA and helper tests. Check both businesses and their data isolation.
-2. Extend the existing customers and jobs tables from `supabase/enquiry.sql`
+2. Use `supabase/migrations/001_schema.sql` then `002_enquiry.sql`
    for the SQL schema, login, Supabase adapter, RLS and private photos. Preserve
    the intake RPC, enquiry_phone and its index. Test
    anonymous denial and cross-business isolation in both directions. Give
@@ -84,8 +84,8 @@ Wait for explicit approval before starting the next phase.
 - Use persistent Supabase email/password sessions, logout and no public signup.
   The owner provisions users and profiles. Resolve live business identity from
   the signed-in user's profile. Never trust a URL or client-supplied tenant ID.
-- In `supabase/schema.sql`, enable RLS on profiles, customers, jobs, job_photos
-  and Storage objects. Deny anonymous access. Scope reads and writes to
+- In `supabase/migrations/001_schema.sql`, enable RLS on profiles, customers, jobs, job_photos
+  and require Storage’s built-in RLS. Deny anonymous access. Scope reads and writes to
   `current_business_id()`, a SECURITY DEFINER function using auth.uid(), qualified
   names and a fixed search path. Prevent profile self-reassignment. Enforce
   same-business customer and job references at the database level.

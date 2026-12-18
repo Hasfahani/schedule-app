@@ -30,7 +30,7 @@ function nextCard(ctx, job) {
     ], () => ctx.detail(job.id), 'overview plain'),
     box('shortcuts', route(ctx, c), call(c), whatsapp(ctx, job, null, 'WhatsApp')),
     box('pair', whatsapp(ctx, job, 'onTheWay', 'Bin unterwegs', 'solid'),
-      btn([icon('done'), 'Erledigt'], () => ctx.changeStatus(job, { status: 'erledigt' }), 'soft')));
+      btn([icon('done'), 'Erledigt'], () => ctx.changeStatus(job, { status: 'erledigt' }), 'soft', { 'data-write': true })));
 }
 
 export function todayScreen(ctx) {

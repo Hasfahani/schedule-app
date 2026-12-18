@@ -26,6 +26,7 @@ export function picker(ctx, job = {}) {
 
   function change(day) {
     if (!day) { input.value = date; return; }
+    ctx.dirty = true;
     date = day;
     dateLabel.textContent = shortDay(day);
     input.value = day;
