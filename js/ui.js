@@ -42,6 +42,20 @@ export function whatsapp(ctx, job, kind, label, cls, onclick) {
 const symbols = { neu: 'inbox', geplant: 'calendar', warten_auf_teil: 'part', erledigt: 'done', abgesagt: 'close' };
 export const statusPill = status => span('status ' + status, icon(symbols[status]), statuses[status]);
 
+export function landingPage(job) {
+  const raw = job.raw_enquiry?.page_url;
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof value !== 'string' || !value.trim()) return null;
+  try {
+    const url = new URL(value.trim().slice(0, 2048), 'https://relative.invalid');
+    if (!['https:', 'http:'].includes(url.protocol)) return null;
+    const page = (url.hostname === 'relative.invalid' ? '' : url.host) + url.pathname;
+    return span('caption', 'Einstiegsseite · ' + page);
+  } catch {
+    return null;
+  }
+}
+
 export function route(ctx, customer, full = false) {
   const place = address(customer);
   if (!place) return full ? null : btn([icon('route'), 'Route'], () => ctx.notify('Bitte zuerst die Adresse ergänzen.'));

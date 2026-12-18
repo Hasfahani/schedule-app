@@ -22,7 +22,8 @@ export const plumberExamples = [
 ];
 
 export const fixwerkExamples = [
-  { name: 'Lena Fischer', street: 'Kollwitzstraße 38', area: 'Pankow', source: 'Website',
+  { name: 'Lena Fischer', street: 'Kollwitzstraße 38', area: 'Pankow', source: 'Google Ads',
+    raw_enquiry: { page_url: 'https://fixwerkserviceberlin.de/geschirrspueler', utm_source: 'google', utm_medium: 'cpc' },
     service: 'Geschirrspüler', brand: 'Miele', problem: 'Fehler F11, das Wasser steht unten in der Maschine.' },
   { name: 'David Klein', street: 'Berliner Straße 45', area: 'Teltow', source: 'WhatsApp',
     service: 'Kochfeld mit Abzug', brand: 'BORA', problem: 'Abzug startet nicht mehr.' },

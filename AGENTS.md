@@ -15,7 +15,9 @@ Wait for explicit approval before starting the next phase.
    model, and establish these rules and ignore patterns.
 1. Implement both businesses, all screens and flows in demo mode, the installable
    PWA and helper tests. Check both businesses and their data isolation.
-2. Add the SQL schema, login, Supabase adapter, RLS and private photos. Test
+2. Extend the existing customers and jobs tables from `supabase/enquiry.sql`
+   for the SQL schema, login, Supabase adapter, RLS and private photos. Preserve
+   the intake RPC, enquiry_phone and its index. Test
    anonymous denial and cross-business isolation in both directions. Give
    click-by-click setup instructions for Frankfurt, SQL, bucket, disabling signup,
    creating the Fixwerk user and profile, and setting the public client config.
@@ -70,7 +72,7 @@ Wait for explicit approval before starting the next phase.
 - Hours are Mon–Sat 08:00–20:00, Sunday closed, with no holiday blocking.
   Default to two-hour slots with two jobs each. Support configurable exact times.
   Warn on full slots and still allow booking.
-- Sources are Website, Telefon, WhatsApp, Google, Stammkunde, Empfehlung and
+- Sources are Website, Telefon, WhatsApp, Google, Google Ads, Stammkunde, Empfehlung and
   Sonstiges.
 
 ## Data and security
@@ -101,8 +103,12 @@ Wait for explicit approval before starting the next phase.
   X-Form-Secret to FORM_SECRET in constant time. Validate business_id against
   the config before privileged writes. Support JSON, form data, field aliases
   and a honeypot. Trim and bound mapped values, require a normalized phone,
-  upsert the customer within that business and insert a neu job from Website
-  with the full original payload. Return JSON with ok and an error on failure.
+  use the service-only receive_enquiry RPC to deduplicate by business and phone
+  for ten minutes, upsert the customer and insert a neu job in one transaction.
+  Keep the original payload in raw_enquiry, including page_url, lang, gclid and
+  UTM fields. A gclid or google/cpc pair means Google Ads, otherwise Website.
+  Show the source and landing page in the inbox and detail view.
+  Return JSON with ok and an error on failure. Never enable CORS.
   The website must still send its email if forwarding fails.
 - Map name or vorname + nachname, phone/telefon/tel, email, address/adresse/strasse,
   plz/zip, ort/city, bezirk/area, geraet/service, marke/brand,

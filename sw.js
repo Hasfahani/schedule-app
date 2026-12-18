@@ -1,5 +1,5 @@
 const prefix = 'schedule-shell-';
-const cacheName = prefix + 'v4';
+const cacheName = prefix + 'v5';
 const shell = [
   '/', '/index.html', '/css/styles.css', '/manifest.json',
   '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/visit.svg',

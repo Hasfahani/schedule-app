@@ -65,6 +65,7 @@ function examples(business_id) {
     const slot = available.find(s => s.slot_start === start) || available[0];
     const job = putJob(store, {
       customer_id: customer.id, service, brand: brand || '', source, problem, fee: areaFee(business, area),
+      raw_enquiry: row.raw_enquiry ?? null,
       appointment_date: slot ? date : null, slot_start: slot?.slot_start ?? null, slot_end: slot?.slot_end ?? null,
       status: done ? 'erledigt' : slot ? 'geplant' : 'neu', work_notes: done || ''
     });

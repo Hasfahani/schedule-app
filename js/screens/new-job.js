@@ -73,7 +73,7 @@ export function jobForm(ctx, job = {}, initial = {}) {
     field('email', 'E-Mail', initial.email, { type: 'email' }),
     options('language', 'Nachrichtensprache', [['de', 'Deutsch'], ['en', 'Englisch']], initial.language),
     notes('notes', 'Kundennotizen', initial.notes),
-    options('source', 'Quelle', business.sources.map(s => [s, s]), job.source || 'Telefon'),
+    options('source', 'Quelle', [...new Set([...business.sources, job.source])].filter(Boolean).map(s => [s, s]), job.source || 'Telefon'),
     schedule, notes('work_notes', 'Arbeitsnotizen', job.work_notes));
   if (business.flags.partnerJobs) {
     details.append(span('inline caption', icon('lock'), 'Ausführung · nur intern'), assignment, partner);

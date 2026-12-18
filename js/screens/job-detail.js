@@ -1,4 +1,4 @@
-import { h, box, btn, span, money, serviceLine, call, route, gallery, statusPill, whatsapp } from '../ui.js';
+import { h, box, btn, span, money, serviceLine, call, route, gallery, statusPill, whatsapp, landingPage } from '../ui.js';
 import { icon } from '../icons.js';
 import { shortDay } from '../lib/dates.js';
 import { slotLabel } from '../lib/slots.js';
@@ -30,6 +30,7 @@ export function detail(ctx, job, preview) {
     box('line', statusPill(job.status), span('caption', [job.source, job.fee == null ? null : money(job.fee)].filter(Boolean).join(' · '))),
     when && h('h3', {}, when), serviceLine(ctx, job), job.model && span('muted', job.model),
     job.problem && h('p', {}, job.problem),
+    landingPage(job),
     job.done_by === 'partner' && span('internal', icon('lock'), 'Partner · nur intern', job.partner_name && ' · ' + job.partner_name)));
 
   const save = changes => ctx.changeStatus(job, { ...changes, work_notes: work.value });

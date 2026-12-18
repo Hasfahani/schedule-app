@@ -32,7 +32,7 @@ const fixwerk = {
   ],
   hours: { ...hours('08:00', '20:00'), 0: null },
   slots: { length: 120, capacity: 2, exact: false },
-  sources: ['Website', 'Telefon', 'WhatsApp', 'Google', 'Stammkunde', 'Empfehlung', 'Sonstiges'],
+  sources: ['Website', 'Telefon', 'WhatsApp', 'Google', 'Google Ads', 'Stammkunde', 'Empfehlung', 'Sonstiges'],
   flags: { partnerJobs: true, compact: false },
   examples: fixwerkExamples,
   templates: {
