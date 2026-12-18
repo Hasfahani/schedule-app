@@ -1,24 +1,7 @@
-import { h, box, btn, span, jobsOn, serviceLine, empty } from '../ui.js';
-import { addDays, formatDay, monday, today } from '../lib/dates.js';
-import { slotsFor, slotLabel } from '../lib/slots.js';
+import { h, box, btn, span, jobsOn, timeline, empty } from '../ui.js';
+import { addDays, shortDay, monday, today, formatDay } from '../lib/dates.js';
+import { slotsFor } from '../lib/slots.js';
 import { icon } from '../icons.js';
-
-function dayView(ctx, day, week) {
-  const jobs = jobsOn(ctx.jobs, day);
-  const slots = slotsFor(ctx.business, day);
-  const rows = week ? [] : slots.map(s => s.slot_start);
-  const times = [...new Set([...rows, ...jobs.map(j => j.slot_start)])].sort();
-  return box('card day',
-    h('h2', {}, formatDay(day), day === today() && span('tag', 'Heute')),
-    times.length ? times.map(start => {
-      const booked = jobs.filter(j => j.slot_start === start);
-      const slot = slots.find(s => s.slot_start === start) || booked[0];
-      return box('period', span('muted', slotLabel(slot)), box('visits',
-        booked.length ? booked.map(j => btn([h('strong', {}, ctx.customer(j.customer_id).name),
-          serviceLine(ctx, j), j.status === 'erledigt' && span('tag', 'Erledigt')],
-        () => ctx.detail(j.id), 'plain')) : span('muted', 'Frei')));
-    }) : empty(slots.length ? 'Keine Termine' : 'Geschlossen'));
-}
 
 export function calendar(ctx) {
   const { date, week } = ctx.calendar;
@@ -27,12 +10,25 @@ export function calendar(ctx) {
     ctx.calendar = { date: day, week: weekly };
     ctx.go('calendar');
   }
-  const short = day => formatDay(day, { day: 'numeric', month: 'short', year: 'numeric' });
+  const short = day => formatDay(day, { day: 'numeric', month: 'short' }).replace(/\.$/, '');
+  const days = week ? Array.from({ length: 7 }, (_, n) => {
+    const day = addDays(start, n);
+    return { day, visits: jobsOn(ctx.jobs, day) };
+  }) : [];
+  const jobs = jobsOn(ctx.jobs, date);
   return box('narrow stack', box('line', h('h1', {}, 'Kalender'), btn('Heute', () => change(today()), 'soft')),
-    box('pair', ['Tag', 'Woche'].map((label, i) => btn(label, () => change(date, !!i), week === !!i ? 'solid' : ''))),
+    box('switch', ['Tag', 'Woche'].map((label, i) =>
+      btn(label, () => change(date, !!i), '', { 'aria-pressed': String(week === !!i) }))),
     box('line',
       btn(icon('prev'), () => change(addDays(date, week ? -7 : -1)), '', { 'aria-label': 'Zurück' }),
-      h('strong', {}, short(start) + (week ? ' – ' + short(addDays(start, 6)) : '')),
+      h('strong', {}, week ? short(start) + ' – ' + short(addDays(start, 6)) : shortDay(start)),
       btn(icon('next'), () => change(addDays(date, week ? 7 : 1)), '', { 'aria-label': 'Weiter' })),
-    Array.from({ length: week ? 7 : 1 }, (_, n) => dayView(ctx, addDays(start, n), week)));
+    week ? [box('card list week', days.map(({ day, visits }) => {
+      const count = visits.length;
+      return btn([span('', shortDay(day)), day === today() && span('tag', 'Heute'),
+        span('count', count + (count === 1 ? ' Termin' : ' Termine')), icon('next')],
+      () => change(day, false), 'plain');
+    })), days.filter(({ visits }) => visits.length).map(({ day, visits }) =>
+      [h('h2', {}, shortDay(day)), timeline(ctx, visits)])] : jobs.length ? timeline(ctx, jobs) :
+      empty(slotsFor(ctx.business, date).length ? 'Keine Termine an diesem Tag.' : 'Geschlossen'));
 }

@@ -10,7 +10,7 @@ const fixwerk = {
   website: 'fixwerkserviceberlin.de',
   phone: '[Telefonnummer]',
   reviewLink: 'https://example.com/fixwerk-bewertung',
-  theme: '#00766b',
+  theme: '#a33f1d',
   logo: 'washer',
   language: 'de',
   services: [

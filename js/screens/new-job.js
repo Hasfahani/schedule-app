@@ -1,7 +1,8 @@
+import { icon } from '../icons.js';
+import { displayPhone, normalizePhone } from '../lib/phone.js';
 import { h, box, btn, span, money } from '../ui.js';
 import { picker } from './picker.js';
 import { areaFee } from '../businesses.js';
-import { normalizePhone } from '../lib/phone.js';
 
 const label = (name, field) => h('label', {}, name, field);
 const field = (name, title, value, attrs = {}) =>
@@ -64,25 +65,28 @@ export function jobForm(ctx, job = {}, initial = {}) {
   assignment.onchange = togglePartner;
   togglePartner();
 
-  const address = h('details', { open: !!job.id },
-    h('summary', {}, 'Adresse & weitere Kundendaten'),
-    box('stack',
-      field('street', 'Straße und Hausnummer', initial.street),
-      box('pair', field('zip', 'PLZ', initial.zip, { inputmode: 'numeric' }), field('city', 'Ort', initial.city)),
-      field('email', 'E-Mail', initial.email, { type: 'email' }),
-      options('language', 'Nachrichtensprache', [['de', 'Deutsch'], ['en', 'Englisch']], initial.language),
-      notes('notes', 'Kundennotizen', initial.notes)));
-  form.append(
-    field('name', 'Name *', initial.name, { required: true, autocomplete: 'name' }),
-    field('phone', 'Telefon / WhatsApp *', initial.phone, { type: 'tel', required: true, autocomplete: 'tel' }),
-    match, notes('problem', 'Problem', job.problem), service.el, hint,
-    business.brands.length ? chips('brand', 'Marke', [{ items: business.brands }], job.brand, () => {}).el
-      : field('brand', 'Marke', job.brand),
-    field('model', 'Modell', job.model), area.el, label('Anfahrt / Gebühr (€)', fee), address,
+  const details = box('stack', notes('problem', 'Problem', job.problem),
+    !business.brands.length && field('brand', 'Marke', job.brand),
+    field('model', 'Modell', job.model), label('Anfahrt / Gebühr (€)', fee),
+    field('street', 'Straße und Hausnummer', initial.street),
+    box('pair', field('zip', 'PLZ', initial.zip, { inputmode: 'numeric' }), field('city', 'Ort', initial.city)),
+    field('email', 'E-Mail', initial.email, { type: 'email' }),
+    options('language', 'Nachrichtensprache', [['de', 'Deutsch'], ['en', 'Englisch']], initial.language),
+    notes('notes', 'Kundennotizen', initial.notes),
     options('source', 'Quelle', business.sources.map(s => [s, s]), job.source || 'Telefon'),
     schedule, notes('work_notes', 'Arbeitsnotizen', job.work_notes));
-  if (business.flags.partnerJobs) form.append(assignment, partner);
-  form.append(box('footer', h('button', { type: 'submit', class: 'solid' }, 'Auftrag speichern')));
+  if (business.flags.partnerJobs) {
+    details.append(span('inline caption', icon('lock'), 'Ausführung · nur intern'), assignment, partner);
+  }
+  const more = h('details', { open: Boolean(job.id) }, h('summary', {}, 'Mehr Details'), details);
+  form.append(
+    field('name', 'Name *', initial.name, { required: true, inputmode: 'text', autocomplete: 'name' }),
+    field('phone', 'Telefon *', displayPhone(initial.phone || ''), { type: 'tel', inputmode: 'tel', required: true, autocomplete: 'tel' }),
+    match, service.el, hint);
+  if (business.brands.length) {
+    form.append(chips('brand', 'Marke', [{ items: business.brands }], job.brand, () => {}).el);
+  }
+  form.append(area.el, more, box('footer', h('button', { type: 'submit', class: 'solid' }, icon('done'), 'Auftrag speichern')));
 
   const get = key => form.elements.namedItem(key);
   async function lookup() {
@@ -94,10 +98,9 @@ export function jobForm(ctx, job = {}, initial = {}) {
     match.append(btn(existing.name + ' übernehmen', () => {
       customerId = existing.id;
       for (const key of ['name', 'phone', 'street', 'zip', 'city', 'email', 'notes', 'language']) {
-        get(key).value = existing[key];
+        get(key).value = key === 'phone' ? displayPhone(existing.phone) : existing[key];
       }
       area.select(existing.area);
-      address.open = true;
       match.replaceChildren(span('tag', 'Kundendaten übernommen'));
     }, 'soft'));
   }
@@ -129,6 +132,7 @@ export function jobForm(ctx, job = {}, initial = {}) {
       ctx.dirty = false;
       await ctx.refresh();
       ctx.detail(saved.id, planned && status === 'geplant');
+      if (job.id && status !== job.status) ctx.offerUndo(job, saved);
     }, event.submitter);
   };
   return form;

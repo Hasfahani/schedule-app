@@ -1,6 +1,6 @@
 import { openData } from './data.js';
-import { today } from './lib/dates.js';
-import { h, box, btn, span } from './ui.js';
+import { today, berlinTime } from './lib/dates.js';
+import { h, box, btn, span, statuses } from './ui.js';
 import { icon } from './icons.js';
 import { todayScreen } from './screens/today.js';
 import { enquiries } from './screens/enquiries.js';
@@ -21,12 +21,32 @@ const tabs = [
   ['calendar', 'calendar', 'Kalender'], ['customers', 'people', 'Kunden']
 ];
 let timer;
-function notify(text) {
+function notify(text, undo) {
   clearTimeout(timer);
-  (dialog.open ? dialog : document.body).append(notice);
-  notice.textContent = text;
+  const sheet = dialog.querySelector('.detail .sheet-content');
+  if (undo && sheet) sheet.prepend(notice);
+  else (dialog.open ? dialog : document.body).append(notice);
+  notice.replaceChildren(span('', text));
+  if (undo) notice.append(btn([icon('undo'), 'Rückgängig'], () => {
+    notice.hidden = true;
+    run(undo);
+  }, 'plain'));
   notice.hidden = false;
-  timer = setTimeout(() => { notice.hidden = true; }, 4000);
+  timer = setTimeout(() => { notice.hidden = true; }, undo ? 7000 : 4000);
+}
+
+function ask(text, action) {
+  return new Promise(resolve => {
+    const prompt = h('dialog', { class: 'prompt', 'aria-label': text },
+      h('p', {}, text), box('pair',
+        btn('Zurück', () => prompt.close()), btn(action, () => prompt.close('yes'), 'solid')));
+    prompt.onclose = () => {
+      prompt.remove();
+      resolve(prompt.returnValue === 'yes');
+    };
+    document.body.append(prompt);
+    prompt.showModal();
+  });
 }
 
 async function run(action, button) {
@@ -44,6 +64,9 @@ async function run(action, button) {
 function show(title, content) {
   notice.hidden = true;
   ctx.dirty = false;
+  const footer = content.querySelector('.footer');
+  const body = box('sheet-content stack', [...content.children].filter(child => child !== footer));
+  content.replaceChildren(body, footer);
   dialog.replaceChildren(box('sheet-head', h('h2', { id: 'sheet-title', tabindex: '-1' }, title),
     btn(icon('close'), close, 'plain', { 'aria-label': 'Schließen' })), content);
   if (!dialog.open) dialog.showModal();
@@ -54,9 +77,11 @@ function show(title, content) {
 function close() {
   run(async () => {
     if (ctx.beforeClose) await ctx.beforeClose();
-    else if (ctx.dirty && !confirm('Ungespeicherte Eingaben verwerfen?')) return;
+    else if (ctx.dirty && !await ask('Ungespeicherte Eingaben verwerfen?', 'Verwerfen')) return;
     ctx.dirty = false;
     ctx.beforeClose = null;
+    ctx.detailId = null;
+    if (dialog.contains(notice) && notice.querySelector('button')) document.body.append(notice);
     dialog.close();
     dialog.replaceChildren();
   });
@@ -68,25 +93,44 @@ window.addEventListener('beforeunload', event => {
 });
 
 const ctx = {
-  run, notify, page: 'today', query: '', calendar: { date: today(), week: false },
+  run, notify, ask, page: 'today', query: '', calendar: { date: today(), week: false },
   customer(id) { return ctx.customers.find(c => c.id === id); },
   showCustomer(id) { ctx.customerId = id; ctx.go('customer'); },
   detail(id, preview = false) {
+    ctx.detailId = id;
     const job = ctx.jobs.find(j => j.id === id);
     show(ctx.customer(job.customer_id).name, detail(ctx, job, preview));
   },
   form(job, customer) {
     ctx.beforeClose = null;
-    show(job ? 'Auftrag bearbeiten' : 'Neuer Auftrag', jobForm(ctx, job, customer));
+    ctx.detailId = null;
+    show(job?.id ? 'Auftrag bearbeiten' : 'Neuer Auftrag', jobForm(ctx, job, customer));
   },
-  complete(job) {
-    run(async () => {
-      await ctx.data.saveJob({ id: job.id, status: 'erledigt' });
+  changeStatus(job, changes) {
+    return run(async () => {
+      const updated = await ctx.data.saveJob({ id: job.id, ...changes });
       await ctx.refresh();
-      notify('Als erledigt markiert.');
+      if (ctx.detailId === job.id) ctx.detail(job.id, updated.status === 'geplant');
+      ctx.offerUndo(job, updated);
+    });
+  },
+  offerUndo(before, after) {
+    const { id, status, appointment_date, slot_start, slot_end } = before;
+    const label = after.status === 'geplant' ? 'Termin gespeichert' :
+      after.status === 'erledigt' ? 'Als erledigt markiert' : statuses[after.status];
+    notify(label, async () => {
+      const current = await ctx.data.getJob(id);
+      if (current.status !== after.status || current.appointment_date !== after.appointment_date ||
+          current.slot_start !== after.slot_start || current.slot_end !== after.slot_end) {
+        throw new Error('Der Auftrag wurde inzwischen geändert.');
+      }
+      await ctx.data.saveJob({ id, status, appointment_date, slot_start, slot_end });
+      await ctx.refresh();
+      if (ctx.detailId === id) ctx.detail(id);
     });
   },
   go(page) {
+    notice.hidden = true;
     ctx.page = page;
     render();
     main.scrollTop = 0;
@@ -130,11 +174,15 @@ async function start() {
   await ctx.refresh();
   install(ctx).catch(() => notify('Offline-Installation nicht verfügbar.'));
   let current = today();
+  let minute = berlinTime();
   function checkDate() {
     if (current !== today()) {
       if (ctx.calendar.date === current) ctx.calendar.date = today();
       current = today();
       run(() => ctx.refresh());
+    } else if (minute !== berlinTime() && ['today', 'enquiries'].includes(ctx.page) && !dialog.open) {
+      minute = berlinTime();
+      main.replaceChildren(pages[ctx.page](ctx));
     }
   }
   setInterval(checkDate, 60000);

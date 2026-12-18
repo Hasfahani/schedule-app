@@ -1,49 +1,70 @@
 import { h, btn, box, span } from '../ui.js';
-import { today, addDays, formatDay } from '../lib/dates.js';
+import { icon } from '../icons.js';
+import { today, addDays, shortDay } from '../lib/dates.js';
 import { slotsFor, slotLabel } from '../lib/slots.js';
 
+function workdays(business, first) {
+  const days = [];
+  for (let i = 0; i < 49 && days.length < 7; i++) {
+    const day = addDays(first, i);
+    if (slotsFor(business, day).length) days.push(day);
+  }
+  return days;
+}
+
 export function picker(ctx, job = {}) {
-  const input = h('input', { type: 'date', 'aria-label': 'Termindatum', value: job.appointment_date || today() });
-  const calendar = box('stack');
-  let chosen = job.slot_start;
-  function update(day) {
+  const days = workdays(ctx.business, today());
+  let date = job.appointment_date || days[0] || today();
+  let selected = job.slot_start;
+  const input = h('input', { type: 'date', 'aria-label': 'Anderes Datum', value: date });
+  const calendar = box('picker');
+  const strip = box('days');
+  const grid = box('slots' + (ctx.business.slots.exact ? ' exact' : ''));
+  const alert = h('p', { class: 'warning', role: 'status' });
+  const dateLabel = span('', shortDay(date));
+  const custom = h('label', { class: 'custom-date' }, icon('calendar'), dateLabel, input);
+
+  function change(day) {
+    if (!day) { input.value = date; return; }
+    date = day;
+    dateLabel.textContent = shortDay(day);
     input.value = day;
-    chosen = null;
+    selected = null;
     render();
   }
 
-  function render() {
-    const day = input.value;
-    const slots = day ? slotsFor(ctx.business, day, ctx.jobs, job.id) : [];
-    const alert = h('p', { class: 'warning', role: 'status' });
-    const grid = box('slots');
-    function select(slot) {
-      chosen = slot.slot_start;
-      for (const button of grid.children) button.setAttribute('aria-pressed', String(button.dataset.start === chosen));
-      alert.textContent = slot.full ? 'Dieses Zeitfenster ist voll. Sie können trotzdem buchen.' : '';
-      ctx.dirty = true;
-    }
-    for (const slot of slots) {
-      grid.append(btn([slotLabel(slot),
-        span('', slot.full ? 'Voll' : (ctx.business.slots.capacity - slot.count) + ' frei')],
-      () => select(slot), slot.full ? 'full' : '', {
-        'data-start': slot.slot_start, 'aria-pressed': String(slot.slot_start === chosen)
-      }));
-    }
-    calendar.replaceChildren(
-      box('pair', ['Heute', 'Morgen'].map((label, n) =>
-        btn(label, () => update(addDays(today(), n)), day === addDays(today(), n) ? 'soft' : ''))),
-      input, h('strong', {}, day ? formatDay(day) : 'Bitte Datum wählen.'),
-      day && !slots.length ? h('p', { class: 'muted' }, 'Geschlossen') : grid, alert);
+  for (const day of days) {
+    const [weekday, number] = shortDay(day).split(', ');
+    const label = day === today() ? 'Heute' : day === addDays(today(), 1) ? 'Morgen' : weekday;
+    strip.append(btn([label, span('', number)], () => change(day), '', { 'data-day': day }));
   }
-  input.onchange = () => update(input.value);
+  function select(slot) {
+    selected = slot.slot_start;
+    for (const button of grid.children) button.setAttribute('aria-pressed', String(button.dataset.start === selected));
+    alert.textContent = slot.full ? 'Zeitfenster voll. Sie können trotzdem buchen.' : '';
+    if (slot.full) alert.scrollIntoView({ block: 'nearest' });
+    ctx.dirty = true;
+  }
+  function render() {
+    for (const button of strip.children) button.setAttribute('aria-pressed', String(button.dataset.day === date));
+    const slots = slotsFor(ctx.business, date, ctx.jobs, job.id);
+    alert.textContent = slots.length ? '' : 'Geschlossen. Bitte einen anderen Tag wählen.';
+    grid.replaceChildren(...slots.map(slot => btn([slotLabel(slot),
+      span('', slot.full ? 'voll' : (ctx.business.slots.capacity - slot.count) + ' frei')],
+    () => select(slot), slot.full ? 'full' : '', {
+      'data-start': slot.slot_start, 'aria-pressed': String(slot.slot_start === selected)
+    })));
+  }
+
+  input.onchange = () => change(input.value);
+  calendar.append(box('line', h('h3', {}, 'Termin wählen'), custom), strip, grid, alert);
   render();
   return {
     el: calendar,
     value() {
-      const slot = input.value && slotsFor(ctx.business, input.value).find(s => s.slot_start === chosen);
-      if (!slot) throw new Error('Bitte einen geöffneten Tag und eine Uhrzeit wählen.');
-      return { appointment_date: input.value, slot_start: slot.slot_start, slot_end: slot.slot_end };
+      const slot = slotsFor(ctx.business, date).find(s => s.slot_start === selected);
+      if (!slot) throw new Error('Bitte eine Uhrzeit wählen.');
+      return { appointment_date: date, slot_start: slot.slot_start, slot_end: slot.slot_end };
     }
   };
 }

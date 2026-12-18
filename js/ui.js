@@ -1,10 +1,10 @@
 import { icon } from './icons.js';
-import { waLink } from './lib/phone.js';
+import { waLink, displayPhone } from './lib/phone.js';
 import { message } from './lib/templates.js';
-import { receivedAt } from './lib/dates.js';
+import { slotLabel } from './lib/slots.js';
 
 export const statuses = {
-  neu: 'Neu', geplant: 'Geplant', warten_auf_teil: 'Warten auf Teil',
+  neu: 'Neu', geplant: 'Geplant', warten_auf_teil: 'Wartet auf Teil',
   erledigt: 'Erledigt', abgesagt: 'Abgesagt'
 };
 
@@ -38,15 +38,20 @@ export function whatsapp(ctx, job, kind, label, cls, onclick) {
   return link([icon('wa'), label], waLink(customer.phone, text), cls, onclick);
 }
 
-export function contact(ctx, job) {
-  const customer = ctx.customer(job.customer_id);
+
+const symbols = { neu: 'inbox', geplant: 'calendar', warten_auf_teil: 'part', erledigt: 'done', abgesagt: 'close' };
+export const statusPill = status => span('status ' + status, icon(symbols[status]), statuses[status]);
+
+export function route(ctx, customer, full = false) {
   const place = address(customer);
-  return box('contact',
-    h('a', { href: 'tel:' + customer.phone }, icon('phone'), 'Anrufen'),
-    whatsapp(ctx, job, null, 'WhatsApp'),
-    place ? link([icon('route'), 'Route'], 'https://www.google.com/maps/search/?api=1&query=' +
-      encodeURIComponent(place)) : btn([icon('route'), 'Route'], () => ctx.notify('Bitte zuerst die Adresse ergänzen.'))
-  );
+  if (!place) return full ? null : btn([icon('route'), 'Route'], () => ctx.notify('Bitte zuerst die Adresse ergänzen.'));
+  return link([icon(full ? 'pin' : 'route'), full ? place : 'Route'],
+    'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(place), full ? 'plain address' : '');
+}
+
+export function call(customer, full = false) {
+  return h('a', { href: 'tel:' + customer.phone, class: full ? 'plain' : '' },
+    icon('phone'), full ? displayPhone(customer.phone) : 'Anrufen');
 }
 
 export function serviceLine(ctx, job) {
@@ -55,26 +60,24 @@ export function serviceLine(ctx, job) {
     service?.highValue && span('premium', icon('star'), 'Premium'));
 }
 
-export function card(ctx, job, actions = false) {
-  const c = ctx.customer(job.customer_id);
-  const fresh = job.status === 'neu';
-  const done = job.status === 'erledigt';
-  const open = () => ctx.detail(job.id);
-  const time = fresh ? span('time new', 'Neu', h('small', {}, job.source))
-    : span('time', job.slot_start, h('small', {}, job.slot_end ? '– ' + job.slot_end : 'Uhr'));
-  return h('article', { class: 'card job' + (done ? ' finished' : '') },
-    btn([time, span('description',
-      span('line', h('strong', {}, c.name), !fresh && span('fee', money(job.fee))),
-      span('location', c.area && [icon('pin'), c.area], fresh && receivedAt(job.created_at)),
-      serviceLine(ctx, job), job.problem && span('problem', job.problem),
-      !fresh && job.status !== 'geplant' && span('tag', statuses[job.status])
-    ), icon('next')], open, 'overview'),
-    actions && contact(ctx, job),
-    actions && box('pair', done
-      ? whatsapp(ctx, job, 'review', 'Bewertung anfragen', 'solid')
-      : [whatsapp(ctx, job, 'onTheWay', 'Bin unterwegs', 'soft'),
-        btn([icon('done'), 'Erledigt'], () => ctx.complete(job), 'solid')])
-  );
+
+export function timeline(ctx, jobs) {
+  const slots = new Map();
+  for (const job of jobs) {
+    const time = slotLabel(job);
+    if (!slots.has(time)) slots.set(time, []);
+    slots.get(time).push(job);
+  }
+  return box('timeline', [...slots].map(([time, group]) =>
+    box('period', span('time', time), box('visits', group.map(job => {
+      const c = ctx.customer(job.customer_id);
+      return btn([
+        span('line', h('strong', {}, c.name), icon('next')),
+        c.area && span('location', icon('pin'), c.area),
+        serviceLine(ctx, job),
+        span('line', statusPill(job.status), job.fee != null && span('fee', money(job.fee)))
+      ], () => ctx.detail(job.id), 'visit card');
+    })))));
 }
 
 export function gallery(ctx, id) {

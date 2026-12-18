@@ -1,6 +1,6 @@
-import { h, box, btn, span, money, address, serviceLine, contact, gallery, statuses, whatsapp } from '../ui.js';
+import { h, box, btn, span, money, serviceLine, call, route, gallery, statusPill, whatsapp } from '../ui.js';
 import { icon } from '../icons.js';
-import { formatDay } from '../lib/dates.js';
+import { shortDay } from '../lib/dates.js';
 import { slotLabel } from '../lib/slots.js';
 import { message } from '../lib/templates.js';
 import { compressPhoto } from '../lib/photos.js';
@@ -10,9 +10,10 @@ export function detail(ctx, job, preview) {
   const c = ctx.customer(job.customer_id);
   const completed = job.status === 'erledigt';
   const scheduled = job.status === 'geplant';
-  const el = box('stack');
-  const work = h('textarea', { rows: 3, placeholder: 'Material, ausgeführte Arbeiten …' }, job.work_notes);
-  const noteState = span('muted');
+  const fresh = job.status === 'neu';
+  const el = box('stack detail');
+  const work = h('textarea', { rows: 2, placeholder: 'Material, ausgeführte Arbeiten …' }, job.work_notes);
+  const noteState = span('caption');
   work.oninput = () => { ctx.dirty = true; noteState.textContent = ''; };
   const saveNotes = async () => {
     if (work.value === job.work_notes) return;
@@ -24,55 +25,55 @@ export function detail(ctx, job, preview) {
   work.onchange = () => ctx.run(saveNotes);
   ctx.beforeClose = saveNotes;
 
-  const when = job.appointment_date && formatDay(job.appointment_date, { dateStyle: 'medium' }) + ' · ' + slotLabel(job) + ' Uhr';
-  el.append(box('line', serviceLine(ctx, job), span('tag', statuses[job.status])),
-    box('stack info', when && h('strong', {}, when),
-      [job.model, job.problem, address(c), c.phone,
-        [job.source, job.fee == null ? null : money(job.fee)].filter(Boolean).join(' · '),
-        job.done_by === 'partner' && 'Partner (intern) · ' + job.partner_name
-      ].filter(Boolean).map(text => h('p', {}, text))),
-    contact(ctx, job));
+  const when = job.appointment_date && shortDay(job.appointment_date) + ' · ' + slotLabel(job) + ' Uhr';
+  el.append(box('info',
+    box('line', statusPill(job.status), span('caption', [job.source, job.fee == null ? null : money(job.fee)].filter(Boolean).join(' · '))),
+    when && h('h3', {}, when), serviceLine(ctx, job), job.model && span('muted', job.model),
+    job.problem && h('p', {}, job.problem),
+    job.done_by === 'partner' && span('internal', icon('lock'), 'Partner · nur intern', job.partner_name && ' · ' + job.partner_name)));
 
+  const save = changes => ctx.changeStatus(job, { ...changes, work_notes: work.value });
+  const assignment = picker(ctx, job);
+  const book = btn([icon('calendar'), fresh ? 'Termin geben' : 'Termin speichern'], () => ctx.run(() =>
+    save({ ...assignment.value(), status: 'geplant' })), 'solid book-save');
+  const finish = btn([icon('done'), 'Erledigt'], () => save({ status: 'erledigt' }), 'solid finish');
+  const actions = box('footer job-actions');
+  const booking = h('details', {}, h('summary', {}, scheduled ? 'Termin verschieben' : 'Termin festlegen'),
+    assignment.el);
+  function showActions() {
+    if (fresh || booking.open) actions.replaceChildren(book);
+    else if (preview) actions.replaceChildren(whatsapp(ctx, job, 'confirmation', 'Termin per WhatsApp bestätigen', 'solid'));
+    else if (completed) actions.replaceChildren(whatsapp(ctx, job, 'review', 'Bewertung anfragen', 'solid'));
+    else if (scheduled) actions.replaceChildren(route(ctx, c), whatsapp(ctx, job, 'onTheWay', 'Unterwegs', 'soft'), finish);
+    else actions.replaceChildren(btn('Termin geben', () => {
+      booking.open = true;
+      booking.scrollIntoView({ block: 'center' });
+    }, 'soft'), finish);
+  }
+  if (fresh) el.append(assignment.el);
   if (scheduled || completed) {
     const kind = completed ? 'review' : 'confirmation';
-    const title = completed ? 'Bewertung anfragen' : 'Termin per WhatsApp bestätigen';
-    el.append(h('details', { open: preview }, h('summary', {}, 'Nachrichtenvorschau'),
-      h('p', { class: 'message' }, message(ctx.business, kind, c, job))),
-    whatsapp(ctx, job, kind, title, 'soft'));
+    const title = preview ? 'Nachrichtenvorschau' : completed ? 'Bewertungstext' : 'Termin bestätigen';
+    el.append(h('details', { open: preview }, h('summary', {}, title),
+      h('p', { class: 'message' }, message(ctx.business, kind, c, job)),
+      scheduled && !preview && whatsapp(ctx, job, kind, 'Termin per WhatsApp bestätigen', 'soft')));
   }
-  const assignment = picker(ctx, job);
-  function save(changes) {
-    return ctx.run(async () => {
-      await ctx.data.saveJob({ id: job.id, work_notes: work.value, ...changes() });
-      await ctx.refresh();
-      ctx.detail(job.id, ctx.jobs.find(j => j.id === job.id).status === 'geplant');
-    });
+  el.append(box('contacts', route(ctx, c, true), box('line', call(c, true), whatsapp(ctx, job, null, 'WhatsApp', 'plain'))));
+  if (!fresh) {
+    booking.ontoggle = showActions;
+    el.append(booking);
   }
-  const booking = h('details', { open: job.status === 'neu' },
-    h('summary', {}, scheduled ? 'Termin verschieben' : 'Termin festlegen'),
-    box('stack', assignment.el,
-      btn('Termin speichern', () => save(() => ({ ...assignment.value(), status: 'geplant' })), 'solid')));
-  el.append(booking,
-    btn('Auftrag bearbeiten', () => ctx.run(async () => {
-      await saveNotes();
-      ctx.form(job, c);
-    })),
-    h('label', {}, 'Arbeitsnotizen ', noteState, work),
-    box('chips', Object.entries(statuses).map(([key, text]) => {
-      if (key === job.status) return null;
-      if (key === 'geplant') return btn(text, () => {
-        booking.open = true;
-        booking.scrollIntoView({ block: 'center' });
-      });
-      return btn(key === 'abgesagt' ? 'Absagen' : text, () => {
-        if (key === 'abgesagt' && !confirm('Auftrag wirklich absagen?')) return;
-        save(() => key === 'neu' ? { status: key, appointment_date: null, slot_start: null, slot_end: null } : { status: key });
-      }, key === 'erledigt' ? 'solid' : '');
-    })));
+  if (preview) {
+    el.append(box('pair', whatsapp(ctx, job, 'onTheWay', 'Unterwegs', 'soft'), finish));
+  }
+  el.append(btn([icon('edit'), 'Auftrag bearbeiten'], () => ctx.run(async () => {
+    await saveNotes();
+    ctx.form(job, c);
+  })), h('label', {}, 'Arbeitsnotizen ', noteState, work));
   const photos = box('stack', gallery(ctx, job.id));
   function photoInput(camera) {
     const file = h('input', { type: 'file', hidden: true, accept: 'image/*', capture: camera ? 'environment' : null });
-    const button = btn([icon('camera'), camera ? 'Kamera' : 'Galerie'], () => file.click());
+    const button = btn([icon(camera ? 'camera' : 'photo'), camera ? 'Kamera' : 'Galerie'], () => file.click());
     file.onchange = () => ctx.run(async () => {
       if (!file.files.length) return;
       let jpeg;
@@ -85,6 +86,15 @@ export function detail(ctx, job, preview) {
     }, button);
     return box('', file, button);
   }
-  el.append(h('h3', {}, 'Fotos'), photos, box('pair', photoInput(true), photoInput(false)));
+  el.append(box('photo-section', h('h3', {}, 'Fotos'), photos, box('pair', photoInput(true), photoInput(false))));
+
+  const changes = box('chips');
+  if (!fresh) changes.append(btn('Zurück zu Anfragen', () =>
+    save({ status: 'neu', appointment_date: null, slot_start: null, slot_end: null })));
+  if (job.status !== 'warten_auf_teil') changes.append(btn('Wartet auf Teil', () => save({ status: 'warten_auf_teil' })));
+  if (fresh) changes.append(finish);
+  if (job.status !== 'abgesagt') changes.append(btn('Absagen', () => save({ status: 'abgesagt' })));
+  el.append(h('details', {}, h('summary', {}, 'Status ändern'), changes), actions);
+  showActions();
   return el;
 }

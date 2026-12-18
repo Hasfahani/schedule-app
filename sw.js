@@ -1,8 +1,8 @@
 const prefix = 'schedule-shell-';
-const cacheName = prefix + 'v2';
+const cacheName = prefix + 'v4';
 const shell = [
   '/', '/index.html', '/css/styles.css', '/manifest.json',
-  '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/reminders.svg',
+  '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/visit.svg',
   '/js/app.js', '/js/ui.js', '/js/icons.js', '/js/install.js', '/js/config.js',
   '/js/examples.js', '/js/businesses.js', '/js/data.js', '/js/data-local.js',
   ...['dates', 'slots', 'phone', 'photos', 'templates', 'export'].map(name => '/js/lib/' + name + '.js'),

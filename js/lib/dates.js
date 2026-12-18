@@ -18,8 +18,19 @@ export function formatDay(day, options = { weekday: 'long', day: 'numeric', mont
   return new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : 'de-DE', { timeZone, ...options }).format(noon(day));
 }
 
-export function receivedAt(timestamp) {
-  return new Intl.DateTimeFormat('de-DE', {
-    timeZone, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
-  }).format(new Date(timestamp));
+export function shortDay(day) {
+  return formatDay(day, { weekday: 'short', day: 'numeric', month: 'short' })
+    .replace('.,', ',').replace(/\.$/, '');
+}
+
+export function receivedAt(timestamp, now = new Date()) {
+  const age = Math.floor((now - new Date(timestamp)) / 60000);
+  if (age < 1) return 'Gerade eben';
+  if (age < 60) return 'vor ' + age + ' Min.';
+  if (age < 1440) return 'vor ' + Math.floor(age / 60) + ' Std.';
+  return shortDay(today(new Date(timestamp)));
+}
+
+export function berlinTime(now = new Date()) {
+  return new Intl.DateTimeFormat('de-DE', { timeZone, hour: '2-digit', minute: '2-digit' }).format(now);
 }

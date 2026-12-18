@@ -13,3 +13,12 @@ export function waLink(phone, text = '') {
   const digits = normalizePhone(phone).slice(1);
   return digits ? 'https://wa.me/' + digits + (text ? '?text=' + encodeURIComponent(text) : '') : '';
 }
+
+export function displayPhone(phone) {
+  if (!phone.startsWith('+49')) return phone;
+  const local = '0' + phone.slice(3);
+  const length = /^0(30|40|69|89)/.test(local) ? 3 : 4;
+  const rest = local.slice(length);
+  const groups = rest.length > 4 ? [rest.slice(0, -4), rest.slice(-4, -2), rest.slice(-2)] : [rest];
+  return [local.slice(0, length), ...groups].join(' ');
+}
