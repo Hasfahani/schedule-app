@@ -1,7 +1,6 @@
 const prefix = 'schedule-shell-';
-const cacheName = prefix + 'v7';
+const cacheName = prefix + 'v8';
 const shell = [
-  // Pages redirects /index.html to /, so only / is precached.
   '/', '/css/styles.css', '/manifest.json',
   '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/visit.svg',
   '/js/app.js', '/js/ui.js', '/js/icons.js', '/js/install.js', '/js/config.js',
@@ -12,7 +11,10 @@ const shell = [
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(shell)));
+  // GitHub Pages lets browsers cache files for 10 minutes. Reload them so an
+  // update never mixes old and new files.
+  const fresh = shell.map(path => new Request(path, { cache: 'reload' }));
+  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(fresh)));
 });
 
 self.addEventListener('activate', event => {

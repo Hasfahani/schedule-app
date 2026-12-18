@@ -21,18 +21,19 @@ Wait for explicit approval before starting the next phase.
    anonymous denial and cross-business isolation in both directions. Give
    click-by-click setup instructions for Frankfurt, SQL, bucket, disabling signup,
    creating the Fixwerk user and profile, and setting the public client config.
-3. Add the enquiry endpoint and a placeholder-only `.dev.vars.example`. Test with
-   `wrangler pages dev`, include wrong-secret and unknown-business tests, and give
-   a runnable curl example. Document the server-side website fetch in README.
-4. Finish README with Cloudflare Pages deployment, environment variables, custom
-   subdomain, phone installation, onboarding another business and export backups.
+3. Provide `website/planer-enquiry.js` for the website's server to save enquiries
+   straight into Supabase. Test mapping, unknown-business, missing-phone,
+   duplicate and Google Ads cases, and document the website integration in README.
+4. Finish README with GitHub Pages deployment, the custom subdomain, website
+   secrets, phone installation, onboarding another business and export backups.
 
 ## Architecture
 
 - Use plain HTML, CSS and vanilla JavaScript ES modules. No framework, bundler or
   build step. Keep code readable, comments short and dependencies minimal.
-- Serve the repository root on Cloudflare Pages with no build command and output
-  `/`. Put Pages Functions in `functions/`. Treat static files as public.
+- Serve the repository root with GitHub Pages from `main` and `/ (root)` at
+  planer.fixwerkserviceberlin.de, using `CNAME` and `.nojekyll`. No build step and
+  no server code in this repo. Treat every file as public.
 - Use Supabase in EU Frankfurt for Postgres, Auth and Storage. Pin supabase-js
   to an exact CDN version. Only the public URL and anon key go in `js/config.js`.
 - Configure all business differences in `js/businesses.js`, keyed by business ID
@@ -51,7 +52,7 @@ Wait for explicit approval before starting the next phase.
   folder are read-only references. Never change, commit or push to either.
 - Provide manifest.json, SVG and 192/512 PNG icons and a configured theme colour.
   Cache only allowlisted static shell files in the service worker. Never cache
-  Supabase, photo, signed URL or `/api` requests.
+  Supabase, photo or signed URL requests.
 
 ## Fixwerk configuration for Phase 1
 
@@ -78,9 +79,9 @@ Wait for explicit approval before starting the next phase.
 ## Data and security
 
 - Never commit secrets, real customer data or exports. Ignore node_modules,
-  .dev.vars, .env* and .DS_Store. Use server environment variables for
-  FORM_SECRET, SUPABASE_URL and SUPABASE_SERVICE_KEY. Keep privileged keys and
-  form secrets out of client code, logs, examples and tests.
+  .dev.vars, .env*, .DS_Store and app export files. SUPABASE_URL and
+  SUPABASE_SERVICE_KEY exist only as the website server's secrets. Keep the
+  service key out of this app's client code, logs, examples and tests.
 - Use persistent Supabase email/password sessions, logout and no public signup.
   The owner provisions users and profiles. Resolve live business identity from
   the signed-in user's profile. Never trust a URL or client-supplied tenant ID.
@@ -99,20 +100,22 @@ Wait for explicit approval before starting the next phase.
 - Compress photos in the browser to JPEG with longest side at most 1600 px.
   Use the private job-photos bucket, path `{business_id}/{job_id}/{uuid}.jpg`,
   tenant-scoped object policies and signed URLs for viewing.
-- In `functions/api/enquiry.js`, accept server-to-server POST only. Compare
-  X-Form-Secret to FORM_SECRET in constant time. Validate business_id against
-  the config before privileged writes. Support JSON, form data, field aliases
-  and a honeypot. Trim and bound mapped values, require a normalized phone,
-  use the service-only receive_enquiry RPC to deduplicate by business and phone
-  for ten minutes, upsert the customer and insert a neu job in one transaction.
-  Keep the original payload in raw_enquiry, including page_url, lang, gclid and
-  UTM fields. A gclid or google/cpc pair means Google Ads, otherwise Website.
-  Show the source and landing page in the inbox and detail view.
-  Return JSON with ok and an error on failure. Never enable CORS.
-  The website must still send its email if forwarding fails.
+- Keep `website/planer-enquiry.js` a single server-only file with no imports,
+  copied unchanged into the website's server. Validate the business ID against
+  its `areaFees` before privileged writes. Accept objects, form data, field
+  aliases and a honeypot. Trim and bound mapped values, require a normalized
+  phone, and use the service-only receive_enquiry RPC to deduplicate by business
+  and phone for ten minutes, upsert the customer and insert a neu job in one
+  transaction. Keep the original fields in raw_enquiry, including page_url, lang,
+  gclid and UTM fields. A gclid, gbraid, wbraid or google/cpc pair means Google
+  Ads, otherwise Website. Show the source and landing page in the inbox and
+  detail view. Resolve to ok and an error on failure, never throw or expose
+  database details. Tests keep its phone rule and area fees in sync with the app.
+  The website must still send its email if saving fails.
 - Map name or vorname + nachname, phone/telefon/tel, email, address/adresse/strasse,
   plz/zip, ort/city, bezirk/area, geraet/service, marke/brand,
-  problem/nachricht/message and lang.
+  problem/nachricht/message, lang, and the website's _url, appliance_brand and
+  landing_page.
 
 ## UI and checks
 

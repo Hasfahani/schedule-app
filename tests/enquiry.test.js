@@ -1,30 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { onRequest } from '../functions/api/enquiry.js';
+import { readFile } from 'node:fs/promises';
+import { saveEnquiry, toEnquiry, areaFees, normalizePhone as websitePhone } from '../website/planer-enquiry.js';
+import { normalizePhone } from '../js/lib/phone.js';
+import { businesses } from '../js/businesses.js';
 
-// Exercise the real HTTP handler. The SQL test checks the database side of the RPC.
-const env = {
-  FORM_SECRET: crypto.randomUUID(),
-  SUPABASE_URL: 'https://test.invalid',
-  SUPABASE_SERVICE_KEY: crypto.randomUUID()
-};
-const valid = { business_id: 'fixwerk', name: 'Test Kunde', phone: '0176 1234567' };
-
-async function submit(data, { headers, method = 'POST', config = env } = {}) {
-  const request = new Request('https://app.invalid/api/enquiry', {
-    method,
-    headers: {
-      'X-Form-Secret': env.FORM_SECRET,
-      ...(data?.constructor === Object ? { 'Content-Type': 'application/json' } : {}),
-      ...headers
-    },
-    body: data?.constructor === Object ? JSON.stringify(data) : data
-  });
-  const result = await onRequest({ request, env: config });
-  assert.equal(result.headers.get('access-control-allow-origin'), null);
-  assert.equal(result.headers.get('cache-control'), 'no-store');
-  return { status: result.status, body: await result.json() };
-}
+// Exercise the website module with a mocked Supabase. The SQL test checks the RPC itself.
+const env = { SUPABASE_URL: 'https://test.invalid', SUPABASE_SERVICE_KEY: 'legacy-' + crypto.randomUUID() };
+const valid = { name: 'Test Kunde', phone: '0176 1234567' };
 
 function mockDatabase(t, result = { ok: true }) {
   const calls = [];
@@ -35,22 +18,22 @@ function mockDatabase(t, result = { ok: true }) {
   return calls;
 }
 
-test('one RPC submits normalized customer, mapped job, and unchanged original JSON', async t => {
+test('one RPC submits normalized customer, mapped job and unchanged original fields', async t => {
   const calls = mockDatabase(t);
   const raw = {
-    business_id: 'fixwerk', telefon: '+49 (0)176 1234567', vorname: ' Eva ', nachname: ' Test ',
+    telefon: '+49 (0)176 1234567', vorname: ' Eva ', nachname: ' Test ',
     adresse: ' Hauptstr. 7 ', plz: '10115', ort: 'Berlin', bezirk: 'Mitte', lang: 'en',
     email: 'demo@example.invalid', geraet: 'Waschmaschine', marke: 'Bosch', nachricht: ' Pumpe defekt ',
     page_url: 'https://example.invalid/repair', utm_source: 'google', utm_medium: 'organic',
     utm_campaign: 'demo', extra: { custom: true }, source: 'Google Ads', status: 'erledigt'
   };
-  assert.deepEqual(await submit(raw), { status: 200, body: { ok: true } });
+  assert.deepEqual(await saveEnquiry(env, raw), { ok: true });
   assert.equal(calls.length, 1);
   const { url, options, args } = calls[0];
   assert.equal(url, env.SUPABASE_URL + '/rest/v1/rpc/receive_enquiry');
   assert.equal(options.method, 'POST');
   assert.equal(options.headers.apikey, env.SUPABASE_SERVICE_KEY);
-  assert.equal(options.headers['X-Form-Secret'], undefined);
+  assert.equal(options.headers.Authorization, 'Bearer ' + env.SUPABASE_SERVICE_KEY);
   assert.deepEqual(args.p_raw, raw);
   assert.equal(args.p_business, 'fixwerk');
   assert.deepEqual(args.p_customer, {
@@ -62,61 +45,96 @@ test('one RPC submits normalized customer, mapped job, and unchanged original JS
   });
 });
 
-test('missing or wrong secret, unknown business, missing phone, malformed input and browsers never reach storage', async t => {
+test('the Fixwerk website field names map, and the page address is kept as page_url', () => {
+  const fields = {
+    name: 'Lena Fischer', phone: '030 1234567', address: 'Teltower Damm 5, Berlin',
+    service: 'Geschirrspüler', appliance_brand: 'Miele', message: 'Läuft aus',
+    _url: 'https://fixwerkserviceberlin.de/geschirrspueler-reparatur', lang: 'de', bezirk: 'Teltow'
+  };
+  const { p_customer, p_job, p_raw } = toEnquiry(fields);
+  assert.equal(p_customer.street, fields.address);
+  assert.equal(p_customer.phone, '+49301234567');
+  assert.deepEqual([p_job.service, p_job.brand, p_job.problem, p_job.fee], ['Geschirrspüler', 'Miele', 'Läuft aus', 28.99]);
+  assert.equal(p_raw.page_url, fields._url);
+  assert.equal(p_raw._url, fields._url);
+  assert.equal(fields.page_url, undefined, 'caller object stays untouched');
+  const sb = toEnquiry({ ...valid, page_url: 'https://a.invalid/x', _url: 'https://b.invalid/y' });
+  assert.equal(sb.p_raw.page_url, 'https://a.invalid/x');
+});
+
+test('unknown business, missing phone, honeypot and missing config never reach storage', async t => {
   const calls = mockDatabase(t);
-  for (const [data, options, expected] of [
-    [valid, { headers: { 'X-Form-Secret': '' } }, 401],
-    [valid, { headers: { 'X-Form-Secret': crypto.randomUUID() } }, 401],
-    [valid, { config: { ...env, FORM_SECRET: '' } }, 401],
-    [{ ...valid, business_id: 'unknown' }, {}, 400],
-    [{ ...valid, business_id: '__proto__' }, {}, 400],
-    [{ business_id: 'fixwerk' }, {}, 400],
-    [{ ...valid, phone: '   ' }, {}, 400],
-    ['{', { headers: { 'Content-Type': 'application/json' } }, 400],
-    [valid, { headers: { Origin: 'https://example.invalid' } }, 403],
-    [valid, { headers: { 'Sec-Fetch-Site': 'same-origin' } }, 403],
-    [undefined, { method: 'OPTIONS' }, 405],
-    [undefined, { method: 'GET' }, 405],
-    [{ ...valid, problem: 'a'.repeat(65536) }, {}, 413]
+  for (const [fields, business, error] of [
+    [valid, 'unknown', 'Unknown business_id'],
+    [valid, '__proto__', 'Unknown business_id'],
+    [{ name: 'Nur Mail', email: 'a@example.invalid' }, 'fixwerk', 'Valid phone required'],
+    [{ ...valid, phone: '   ' }, 'fixwerk', 'Valid phone required'],
+    [{ ...valid, phone: 'abc' }, 'fixwerk', 'Valid phone required'],
+    [{ ...valid, extra: 'a'.repeat(65536) }, 'fixwerk', 'Payload too large']
   ]) {
-    const { status, body } = await submit(data, options);
-    assert.equal(status, expected);
-    assert.equal(body.ok, false);
-    assert.deepEqual(Object.keys(body), ['ok', 'error']);
+    assert.deepEqual(await saveEnquiry(env, fields, business), { ok: false, error });
   }
-  assert.deepEqual((await submit({ ...valid, _honey: 'spam' })).body, { ok: true });
+  assert.deepEqual(await saveEnquiry(env, { ...valid, _honey: 'spam' }), { ok: true });
+  assert.deepEqual(await saveEnquiry(env, { ...valid, 'bot-field': 'x' }), { ok: true });
+  assert.deepEqual(await saveEnquiry({}, valid), { ok: false, error: 'Service unavailable' });
+  assert.deepEqual(await saveEnquiry({ ...env, SUPABASE_URL: 'http://test.invalid' }, valid),
+    { ok: false, error: 'Service unavailable' });
   assert.equal(calls.length, 0);
 });
 
-test('gclid or Google CPC selects Google Ads, with multi-value form fields preserved', async t => {
-  const calls = mockDatabase(t);
-  const form = new FormData();
-  for (const [key, val] of Object.entries(valid)) form.append(key, val);
-  form.append('gclid', 'click-id');
-  form.append('service', 'Backofen');
-  form.append('service', 'Trockner');
-  await submit(form);
-  await submit(new URLSearchParams({ business_id: 'plumber', tel: '0221 9876543', utm_source: ' Google ', utm_medium: 'CPC' }));
-  assert.equal(calls.length, 2);
-  assert.ok(calls.every(({ args }) => args.p_job.source === 'Google Ads'));
-  assert.deepEqual(calls[0].args.p_raw.service, ['Backofen', 'Trockner']);
-  assert.equal(calls[1].args.p_customer.phone, '+492219876543');
+test('a click id or Google CPC selects Google Ads, otherwise Website', () => {
+  const source = fields => toEnquiry({ ...valid, ...fields }).p_job.source;
+  assert.equal(source({ gclid: 'click-id' }), 'Google Ads');
+  assert.equal(source({ gbraid: 'ios-click' }), 'Google Ads');
+  assert.equal(source({ _url: 'https://fixwerkserviceberlin.de/ofen?gclid=abc' }), 'Google Ads');
+  assert.equal(source({ utm_source: ' Google ', utm_medium: 'CPC' }), 'Google Ads');
+  assert.equal(source({ utm_source: 'google', utm_medium: 'organic' }), 'Website');
+  assert.equal(source({}), 'Website');
 });
 
-test('duplicate acknowledgement and bounded fields, with no second database call', async t => {
+test('form data keeps repeated fields, and a second business uses its own ID', async t => {
+  const calls = mockDatabase(t);
+  const form = new FormData();
+  for (const [key, value] of Object.entries(valid)) form.append(key, value);
+  form.append('service', 'Backofen');
+  form.append('service', 'Trockner');
+  await saveEnquiry(env, form);
+  await saveEnquiry(env, new URLSearchParams({ tel: '0221 9876543' }), 'plumber');
+  assert.deepEqual(calls[0].args.p_raw.service, ['Backofen', 'Trockner']);
+  assert.equal(calls[0].args.p_job.service, 'Backofen');
+  assert.equal(calls[1].args.p_business, 'plumber');
+  assert.equal(calls[1].args.p_customer.phone, '+492219876543');
+  assert.equal(calls[1].args.p_job.fee, null);
+});
+
+test('duplicate acknowledgement, bounded fields and new-style secret keys', async t => {
   const calls = mockDatabase(t, { ok: true, duplicate: true });
-  const { body } = await submit({ ...valid, message: 'A'.repeat(4010) });
-  assert.deepEqual(body, { ok: true, duplicate: true });
+  const key = { ...env, SUPABASE_SERVICE_KEY: 'sb_secret_' + crypto.randomUUID() };
+  assert.deepEqual(await saveEnquiry(key, { ...valid, message: 'A'.repeat(4010) }), { ok: true, duplicate: true });
   assert.equal(calls.length, 1);
+  assert.equal(calls[0].options.headers.Authorization, undefined);
   assert.equal(calls[0].args.p_job.problem.length, 4000);
   assert.equal(calls[0].args.p_raw.message.length, 4010);
 });
 
-test('upstream diagnostics and unexpected fields are never echoed', async t => {
+test('database errors are never echoed and never throw', async t => {
   const stub = t.mock.method(globalThis, 'fetch', async () => { throw new Error('private data'); });
-  const { status, body } = await submit(valid);
-  assert.equal(status, 502);
-  assert.deepEqual(body, { ok: false, error: 'Enquiry could not be saved' });
+  const failed = { ok: false, error: 'Enquiry could not be saved' };
+  assert.deepEqual(await saveEnquiry(env, valid), failed);
+  stub.mock.mockImplementation(async () => new Response('{"message":"private"}', { status: 401 }));
+  assert.deepEqual(await saveEnquiry(env, valid), failed);
   stub.mock.mockImplementation(async () => Response.json({ ok: true, private: 'data' }));
-  assert.deepEqual((await submit(valid)).body, { ok: true });
+  assert.deepEqual(await saveEnquiry(env, valid), { ok: true });
+});
+
+test('the website module stays in sync with the app and has no imports', async () => {
+  const expected = Object.fromEntries(Object.entries(businesses).map(([id, business]) =>
+    [id, business.areas.filter(area => area.fee != null).map(area => [area.fee, area.places])]));
+  assert.deepEqual(areaFees, expected);
+  for (const input of ['0176 1234567', '+49 (0)30 123456', '0049 221 9876543', '491761234567',
+    '+43 1 234567', '12', 'abc', '', '0176-123/45.67', '+490301234567']) {
+    assert.equal(websitePhone(input), normalizePhone(input), input);
+  }
+  const source = await readFile(new URL('../website/planer-enquiry.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /^\s*import\s/m);
 });

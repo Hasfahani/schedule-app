@@ -2,7 +2,9 @@
 
 The same app serves Fixwerk and Binfet. The browser uses a persistent Supabase
 session and reads the signed-in user's profile before showing business data.
-The website's server-side handler posts to `/api/enquiry`. One transaction
+GitHub Pages hosts it as static files at `https://planer.fixwerkserviceberlin.de/`.
+The website's own server saves form enquiries straight into Supabase with
+[website/planer-enquiry.js](website/planer-enquiry.js). One transaction
 deduplicates the enquiry, updates the customer and creates a `neu` job.
 
 - **Demo** runs with empty browser settings or `/?demo=1`. Fixwerk is the default.
@@ -83,16 +85,17 @@ existing customers and jobs. Run each numbered migration **once**, in order.
     provider's credentials and verified sender, then save. Keep the standard
     password recovery email link.
 
-## Deploy to Cloudflare Pages
+## Deploy with GitHub Pages
 
-Pages serves the repository root as static files, plus one Pages Function at
-`/api/enquiry`. There is no build step. The live address is
-`https://planer.fixwerkserviceberlin.de/`.
+GitHub Pages serves the repository root as static files. There is no build
+step and no server code in this repository. The live address is
+`https://planer.fixwerkserviceberlin.de/`. The app works only at that domain
+root, not at `hasfahani.github.io/schedule-app/`.
 
 **Everything in this repository is public.** The GitHub repository is public,
-and Pages serves every file in the root, including this README and the SQL.
-That is safe only because no secret is ever committed. Secrets live only in
-Cloudflare and Supabase.
+and Pages serves every file in it, including this README and the SQL. That is
+safe only because no secret is ever committed. The Supabase service key lives
+only in the website's server secrets.
 
 ### 1. Before the first deploy
 
@@ -102,83 +105,58 @@ Cloudflare and Supabase.
   `phone: '[Telefonnummer]'` and `reviewLink` with the real number and the
   Google review link. Customers see both in WhatsApp messages.
 - Run `node --test`. All tests must pass.
-- Commit, then run `git push -u origin main`. Cloudflare deploys from GitHub,
-  not from this computer. Do not run `wrangler pages deploy` in the working
-  folder: it uploads whatever lies there, including untracked local files.
+- Commit and run `git push`. GitHub Pages publishes what is on `main`.
 
-### 2. Connect the repository
+[CNAME](CNAME) holds the domain for GitHub Pages. [.nojekyll](.nojekyll) makes
+GitHub publish the files unchanged.
 
-1. Sign in at [dash.cloudflare.com](https://dash.cloudflare.com) with the
-   account that holds the `fixwerkserviceberlin.de` zone.
-2. In the sidebar open **Workers & Pages** (in newer dashboards under
-   **Compute**). Click **Create application**.
-3. Choose **Pages → Import an existing Git repository**. If only Worker options
-   appear, click **Looking to deploy Pages? Get started**.
-4. Click **Connect GitHub**. In the GitHub window pick your account, choose
-   **Only select repositories → schedule-app** and click **Install & Authorize**.
-5. Back in Cloudflare, select `schedule-app` and click **Begin setup**.
-6. Fill in the form and leave the environment variables empty for now:
+### 2. Turn on GitHub Pages
+
+1. Open [github.com/Hasfahani/schedule-app](https://github.com/Hasfahani/schedule-app)
+   and click **Settings**.
+2. In the left sidebar click **Pages**.
+3. Under **Build and deployment → Source** choose **Deploy from a branch**.
+4. Under **Branch** choose `main` and `/ (root)`, then click **Save**.
+5. Open the **Actions** tab. Wait until **pages build and deployment** shows a
+   green tick, usually about a minute.
+6. Back in **Settings → Pages**, **Custom domain** should show
+   `planer.fixwerkserviceberlin.de`. If it is empty, type it and click **Save**.
+   The DNS check fails until step 3 is done.
+
+### 3. Add the DNS record
+
+The domain's DNS is managed at Cloudflare. This step adds one DNS record there
+and nothing else.
+
+1. Sign in at [dash.cloudflare.com](https://dash.cloudflare.com) and click
+   `fixwerkserviceberlin.de`.
+2. Open **DNS → Records** and click **Add record**.
+3. Fill in:
 
    | Field | Value |
    | --- | --- |
-   | Project name | `fixwerk-planer` (gives `fixwerk-planer.pages.dev`) |
-   | Production branch | `main` |
-   | Framework preset | `None` |
-   | Build command | leave empty |
-   | Build output directory | `/` |
-   | Root directory (advanced) | leave empty |
+   | Type | `CNAME` |
+   | Name | `planer` |
+   | Target | `hasfahani.github.io` |
+   | Proxy status | **DNS only** (grey cloud) |
+   | TTL | Auto |
 
-7. Click **Save and Deploy** and wait for **Success**. Click **Continue to
-   project** and open the `pages.dev` link. The **Planer** login must appear.
-   Pages finds `functions/` by itself and serves `/api/enquiry`.
+4. Click **Save**. Keep the record on **DNS only**, or GitHub cannot issue the
+   HTTPS certificate.
+5. If the website's Worker uses a wildcard route such as
+   `*fixwerkserviceberlin.de/*`, check the zone's **Workers Routes**. With
+   **DNS only** the route does not apply to `planer.`, but never proxy this record.
 
-### 3. Set the server variables
+### 4. Turn on HTTPS and protect the domain
 
-1. In the project open **Settings → Variables and Secrets**.
-2. For **Production**, click **Add** and create these three entries. See
-   [Pages bindings](https://developers.cloudflare.com/pages/functions/bindings/)
-   and [Supabase API keys](https://supabase.com/docs/guides/getting-started/api-keys).
-
-   | Name | Type | Value |
-   | --- | --- | --- |
-   | `SUPABASE_URL` | Text | Project URL from Supabase **Connect**, e.g. `https://PROJECT_REF.supabase.co` |
-   | `SUPABASE_SERVICE_KEY` | Secret | Server secret key (`sb_secret_…`) or legacy `service_role` key from **Project Settings → API Keys** |
-   | `FORM_SECRET` | Secret | Random value, generated with the command below |
-
-3. Click **Save**.
-4. Variables reach only new deployments. Open **Deployments**, then on the
-   latest production deployment click **⋯ → Retry deployment**.
-5. Leave **Preview** empty. Preview deployments then answer `401` and never
-   write live data.
-
-Generate `FORM_SECRET` locally and paste the output into Cloudflare. Paste the
-same value into the website project, see [Website form handler](#website-form-handler).
-Use a different value for local tests.
-
-```powershell
-node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
-```
-
-Never put either secret in `js/config.js`, public files, browser JavaScript,
-form fields or logs. Anyone holding the form secret can submit for any
-configured business, so keep it in website server code you control.
-
-### 4. Add planer.fixwerkserviceberlin.de
-
-1. In the Pages project open **Custom domains → Set up a custom domain**.
-2. Enter `planer.fixwerkserviceberlin.de` and click **Continue**.
-3. The zone already uses Cloudflare nameservers, so Cloudflare offers to create
-   the record. Click **Activate domain**. It adds a proxied
-   `CNAME planer → fixwerk-planer.pages.dev`.
-4. Wait until the status shows **Active**, including the certificate. This
-   usually takes a few minutes. Then open `https://planer.fixwerkserviceberlin.de/`.
-
-- Never create the CNAME by hand before step 2. A CNAME without the Pages
-  entry returns error 522. If the zone is in another Cloudflare account, finish
-  step 2 first, then add the CNAME in that account under **DNS → Records**.
-- If the website's Worker uses a wildcard route such as
-  `*fixwerkserviceberlin.de/*`, it also catches `planer.`. Check under the zone's
-  **Workers Routes** and narrow it to the website's own hosts.
+1. In GitHub **Settings → Pages**, wait for **DNS check successful**.
+2. Tick **Enforce HTTPS**. It stays greyed out until the certificate is ready,
+   which can take up to an hour. Reload the page to check.
+3. Recommended: verify the domain so no other GitHub account can claim
+   `planer.`. Click your profile picture → **Settings → Pages → Add a domain**,
+   enter `fixwerkserviceberlin.de` and click **Add domain**. GitHub shows a TXT
+   record. In Cloudflare **DNS → Records → Add record**, choose **TXT** and
+   paste that name and value, then save. Back on GitHub click **Verify**.
 
 ### 5. Point Supabase Auth to the domain
 
@@ -187,53 +165,53 @@ configured business, so keep it in website server code you control.
    **Save changes**.
 3. Under **Redirect URLs** click **Add URL**, enter
    `https://planer.fixwerkserviceberlin.de/` and save.
-4. Delete any `pages.dev` or placeholder entry with its trash icon. Keep
+4. Delete any placeholder entry with its trash icon. Keep
    `http://127.0.0.1:8076/` only while you test locally.
 5. In the app sign out, tap **Passwort vergessen** and open the emailed link.
    It must open `planer.fixwerkserviceberlin.de`. External addresses need the
    custom SMTP from Supabase step 10.
 
-### 6. Check the live endpoint
+### 6. Check the live site
 
-Run this in PowerShell. Type `curl.exe`, not `curl`, which is a different
-command in Windows PowerShell. It sends a wrong secret and writes nothing.
-
-```powershell
-curl.exe -si https://planer.fixwerkserviceberlin.de/api/enquiry -H "X-Form-Secret: wrong" -d "business_id=fixwerk"
-```
-
-Expect status `401` and the body `{"ok":false,"error":"Unauthorized"}`.
-
-| Result | Meaning |
-| --- | --- |
-| `401` with that JSON | Correct |
-| `404` or an HTML page | The function is missing. Check the build log and that `functions/api/enquiry.js` is on `main`. |
-| `405` | The request was a GET. `-d` makes it a POST. |
-| `Could not resolve host` | The custom domain is not active yet. |
-
-To confirm that the real secret is set, without writing data, use an unknown
-business. `Read-Host` keeps the secret out of the command history.
+Run these in PowerShell. Type `curl.exe`, not `curl`, which is a different
+command in Windows PowerShell.
 
 ```powershell
-$secret = Read-Host 'FORM_SECRET'
-curl.exe -s https://planer.fixwerkserviceberlin.de/api/enquiry -H "X-Form-Secret: $secret" -d "business_id=unknown&tel=01761234567"
+curl.exe -sI https://planer.fixwerkserviceberlin.de/
 ```
 
-`{"ok":false,"error":"Unknown business_id"}` means the secret matched. `401`
-means the variable is missing or the deployment was not retried. Then run
-the full test in [Check the live app](#check-the-live-app).
+Expect `HTTP/1.1 200 OK` (or `HTTP/2 200`) and `server: GitHub.com`.
+`Could not resolve host` means the DNS record is missing or still spreading.
+
+The anon key in `js/config.js` is public. Check that it cannot create
+enquiries. Replace `PROJECT_REF` and `ANON_KEY` with the two values from
+`js/config.js`. Nothing is written.
+
+```powershell
+$ref = 'PROJECT_REF'; $anon = 'ANON_KEY'
+$body = "$env:TEMP\rpc-test.json"
+'{"p_business":"fixwerk","p_customer":{"phone":"+491500000000"},"p_job":{},"p_raw":{}}' | Set-Content -Encoding ascii $body
+curl.exe -s -w " HTTP %{http_code}`n" "https://$ref.supabase.co/rest/v1/rpc/receive_enquiry" -H "apikey: $anon" -H "Authorization: Bearer $anon" -H "Content-Type: application/json" --data-binary "@$body"
+Remove-Item $body
+```
+
+Expect `HTTP 401` (or `403`) with `"code":"42501"` and `permission denied`.
+`{"ok":true}` means the anon key can write enquiries. Stop, then run the last
+`revoke` and `grant` lines of [002_enquiry.sql](supabase/migrations/002_enquiry.sql)
+in the SQL Editor and repeat the check.
 
 ### Shipping updates
 
-1. Change the code. In [sw.js](sw.js) raise `cacheName` (for example `v7` to
-   `v8`) and in [js/config.js](js/config.js) raise `version`. Without the
+1. Change the code. In [sw.js](sw.js) raise `cacheName` (for example `v8` to
+   `v9`) and in [js/config.js](js/config.js) raise `version`. Without the
    cache bump, installed phones keep the old files.
-2. Run `node --test`, commit and push `main`. Cloudflare deploys within a minute.
+2. Run `node --test`, commit and push `main`. GitHub publishes within about a
+   minute. The **Actions** tab shows the progress.
 3. On the phone close the app completely and open it twice. **Einstellungen**
    shows the new version.
 
-To undo a bad release, open **Deployments**, pick the previous production
-deployment and click **⋯ → Rollback to this deployment**.
+To undo a bad release, run `git revert HEAD` and push. That publishes the
+previous state again.
 
 ## Install on the phone
 
@@ -265,14 +243,14 @@ offline banner. Saving stays disabled until the connection returns.
 
 From the repository root, run `python -m http.server 8076 --bind 127.0.0.1`
 and open `http://127.0.0.1:8076/` for local browser testing. Keep secrets
-outside this directory. Use the HTTPS Pages address on a phone.
+outside this directory. Use the HTTPS address on a phone.
 
 - Sign in at **Planer** and reload. Check the name and **Live** in **Einstellungen**.
   Sign out, choose **Passwort vergessen**, open the emailed link, set a password
   and verify it by signing out and in again.
-- Leave **Anfragen** open and send the sample request below using the same project's
-  server credentials. Check the toast, count, source, landing page and customer
-  history. Repeating the phone within ten minutes must leave the count unchanged.
+- Leave **Anfragen** open and send the website form with a test phone number.
+  Check the toast, count, source, landing page and customer history. Sending
+  the same number again within ten minutes must leave the count unchanged.
   Background the app, send another number and return to check the fallback refresh.
 - Save a job, add a photo and check it again after reloading. The browser compresses
   each JPEG to at most 1600 px on its longest edge. Private links last 15 minutes.
@@ -293,41 +271,67 @@ the next submission creates a new job linked to the same customer. Blank fields
 do not erase existing details. Without a name, a new customer's phone is used
 as the display name. Missing language defaults to German for new customers.
 
-## Website form handler
+## Connect the website
 
-Keep the existing Resend email path. In the **website** Worker or Pages Function,
-set the same encrypted `FORM_SECRET`. Replace the sample host below with the
-scheduling app's HTTPS origin. Call this helper with the Cloudflare execution
-context, environment and the complete validated form fields as a plain object.
-Pass through `page_url`, `lang`, `gclid`, `utm_source`, `utm_medium` and
-`utm_campaign` if available. Forward text fields only.
+The website's Worker saves each enquiry straight into Supabase, in the
+background. Its email and Telegram messages work exactly as before, even if
+saving fails. Enquiries without a phone number (email only) are not saved in
+the app, because the app identifies customers by phone. They still arrive by email.
 
-```js
-async function forwardEnquiry(env, fields) {
-  const response = await fetch('https://planer.fixwerkserviceberlin.de/api/enquiry', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Form-Secret': env.FORM_SECRET
-    },
-    body: JSON.stringify({ ...fields, business_id: 'fixwerk' }),
-    redirect: 'manual',
-    signal: AbortSignal.timeout(7000)
-  });
-  if (!response.ok || !(await response.json()).ok) throw new Error('Forwarding failed');
-}
+[website/planer-enquiry.js](website/planer-enquiry.js) is a single file with no
+imports. It maps the website's fields, normalizes the phone, picks Website or
+Google Ads, prefills the area fee and calls the `receive_enquiry` function.
+It never throws and never returns database details.
 
-// Inside the website handler, after validation and before the existing email code.
-// In Pages Functions use context.waitUntil and context.env in place of ctx and env.
-ctx.waitUntil(forwardEnquiry(env, fields).catch(() => {
-  console.warn('Scheduling app did not accept the enquiry.');
-}));
-// Continue the existing Resend call and return its normal response.
-```
+### 1. Add the server secrets to the website Worker
 
-Forwarding runs in the background. The email must still go out if forwarding
-times out or fails. Do not copy the browser's headers into this call. The API
-does not enable CORS and rejects requests carrying Origin or Sec-Fetch-Site.
+The service key bypasses all row security and can read and change every
+business's data. It belongs only in the website Worker's secrets, never in a
+file, a browser or a log.
+
+1. In [dash.cloudflare.com](https://dash.cloudflare.com) open **Workers & Pages**
+   and click the website Worker (`reparatur-berlin`).
+2. Open **Settings → Variables and Secrets** and click **Add**.
+3. Add both as type **Secret**, so later `wrangler deploy` runs keep them:
+
+   | Name | Value |
+   | --- | --- |
+   | `SUPABASE_URL` | Project URL from Supabase **Connect**, e.g. `https://PROJECT_REF.supabase.co` |
+   | `SUPABASE_SERVICE_KEY` | Server secret key (`sb_secret_…`) or legacy `service_role` key from **Project Settings → API Keys** |
+
+4. Click **Deploy**.
+
+If the key ever leaks, create a new secret key in Supabase **Project Settings
+→ API Keys**, replace it here and delete the old one.
+
+### 2. Add the module to the website code
+
+1. Copy `website/planer-enquiry.js` unchanged into the website repo's `worker/`
+   folder. Copy it again whenever this file changes.
+2. In `worker/lead.js` add the import at the top:
+
+   ```js
+   import { saveEnquiry } from './planer-enquiry.js';
+   ```
+
+3. In `handleLead`, directly after `const lead = buildLead(fields, lang);`, add:
+
+   ```js
+   // Save to the scheduling app in the background. Email does not wait for it.
+   if (fields.phone) {
+       const planer = saveEnquiry(env, { ...fields, lang }).then((result) => {
+           if (!result.ok) console.error(`lead ${lead.id}: planer ${result.error}`);
+       });
+       if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(planer);
+   }
+   ```
+
+4. Test and deploy the website as usual.
+
+The website's `_url` becomes the landing page, `appliance_brand` the brand and
+`address` the street. Click IDs in the page address count as Google Ads. For a
+different website handler, call `saveEnquiry(env, fields)` after validation
+and do not make the email wait for it.
 
 ## Add the next business
 
@@ -365,11 +369,14 @@ the data apart, so no SQL change is needed. The example below uses the ID `elekt
    ```
 
 7. Send the owner the address and the [phone install steps](#install-on-the-phone).
-   For their own subdomain, repeat [Deploy step 4](#4-add-planerfixwerkserviceberlinde)
-   with the new name and add its URL under Supabase **Redirect URLs**.
-8. If they have a website form, its server handler posts with
-   `business_id: 'elektro'` as in [Website form handler](#website-form-handler).
-   All businesses share one `FORM_SECRET`, so only add it to website code you run.
+   GitHub Pages gives one repository one domain, so all businesses use
+   `planer.fixwerkserviceberlin.de`. After login the app shows their own name
+   and colour.
+8. For a website form, add their area fees to `areaFees` in
+   [website/planer-enquiry.js](website/planer-enquiry.js). `node --test` checks that they
+   match. Their website server then calls `saveEnquiry(env, fields, 'elektro')`.
+   That server needs the service key, which opens every business's data, so
+   only connect website code you run yourself.
 
 ## Monthly backup
 
@@ -394,59 +401,30 @@ On the first working day of each month, preferably on a computer:
 Each login exports only its own business. The app has no import button. The
 JSON file is a complete record for rebuilding data in Supabase with SQL.
 
-## Local verification with PowerShell
+## Test the website module
 
-Run `node --test` in the repo for dependency-free tests. In the test project's
-SQL Editor, run [enquiry_test.sql](supabase/tests/enquiry_test.sql) after both migrations to
-check real inserts, role restrictions, the ten-minute boundary, reuse and
-tenant separation. It rolls back all test records.
+Run `node --test` in this repo for dependency-free tests. They cover field
+mapping, unknown businesses, missing phones, the honeypot, Google Ads,
+duplicates, hidden database errors, and that the module's phone rule and area
+fees match the app.
 
-For Wrangler, run the following in a PowerShell terminal from the repo root.
-The temporary working copy keeps `.dev.vars` outside the static directory,
-even if a separate demo server is serving the repo root. When editing the
-function, repeat the copy step to refresh the working copy.
+In a **test** Supabase project, run [enquiry_test.sql](supabase/tests/enquiry_test.sql)
+in the SQL Editor after both migrations. It checks real inserts, role
+restrictions, the ten-minute boundary, customer reuse and tenant separation,
+and rolls back all test records.
 
-```powershell
-$testDir = Join-Path $env:TEMP 'schedule-enquiry-local'
-New-Item -ItemType Directory -Force -Path "$testDir\public" | Out-Null
-Copy-Item -LiteralPath .\functions, .\js -Destination $testDir -Recurse -Force
-if (!(Test-Path "$testDir\.dev.vars")) {
-  Copy-Item .\.dev.vars.example "$testDir\.dev.vars"
-}
-Set-Location $testDir
-notepad.exe .dev.vars
-```
-
-Fill the three blank values with the test project URL, its server key and a
-local random secret. Use single-line values without quotes. Save and close
-the editor. Start the API server from that same directory.
+To send one real enquiry from this computer into the test project, run this in
+PowerShell from the repo root. `Read-Host` keeps the key out of the command history.
 
 ```powershell
-npx --yes wrangler@4.176.0 pages dev public --ip 127.0.0.1 --port 8788 --compatibility-date 2026-01-01
+$env:SUPABASE_URL = 'https://TEST_PROJECT_REF.supabase.co'
+$env:SUPABASE_SERVICE_KEY = Read-Host 'Service key of the TEST project'
+node --input-type=module -e "const m = await import('./website/planer-enquiry.js'); console.log(await m.saveEnquiry(process.env, { name: 'Demo Kunde', phone: '0176 1234567', service: 'Backofen', _url: 'https://fixwerkserviceberlin.de/ofen?gclid=test' }))"
+Remove-Item Env:SUPABASE_SERVICE_KEY, Env:SUPABASE_URL
 ```
 
-In a second PowerShell terminal run these curl commands. The first call creates
-test data. Repeat it with another phone number to run a fresh test.
-
-```powershell
-$vars = Join-Path $env:TEMP 'schedule-enquiry-local\.dev.vars'
-$secret = ((Get-Content $vars | Where-Object { $_ -like 'FORM_SECRET=*' }) -split '=', 2)[1]
-$url = 'http://127.0.0.1:8788/api/enquiry'
-
-# 200, ok true. Check the Google Ads job and customer in Supabase.
-curl.exe -si $url -H "X-Form-Secret: $secret" --data-urlencode "business_id=fixwerk" --data-urlencode "name=Demo Kunde" --data-urlencode "telefon=0176 1234567" --data-urlencode "geraet=Backofen" --data-urlencode "page_url=https://fixwerkserviceberlin.de/ofen" --data-urlencode "gclid=test-click"
-
-# 200, duplicate true. Same number in international format within ten minutes.
-curl.exe -si $url -H "X-Form-Secret: $secret" -d "business_id=fixwerk&tel=00491761234567"
-
-# 401, then 400 and 400
-curl.exe -si $url -H "X-Form-Secret: wrong" -d "business_id=fixwerk"
-curl.exe -si $url -H "X-Form-Secret: $secret" -d "business_id=unknown&tel=01761234567"
-curl.exe -si $url -H "X-Form-Secret: $secret" -d "business_id=fixwerk"
-```
-
-Check the result in SQL Editor. The two successful responses above should
-produce one row for a fresh test number.
+The first run prints `{ ok: true }`. Running it again within ten minutes prints
+`{ ok: true, duplicate: true }`. Check the result in the SQL Editor:
 
 ```sql
 select j.id, j.status, j.source, j.page_url as landing_page,
@@ -457,18 +435,30 @@ where j.business_id = 'fixwerk' and c.phone = '+491761234567'
 order by j.created_at desc;
 ```
 
-Stop Wrangler with Ctrl+C. Remove the temporary `.dev.vars` when finished.
+Expect one `neu` job with source **Google Ads**.
 
-## Request fields
+## Enquiry fields
 
-The endpoint accepts a JSON object, URL-encoded fields or multipart text fields
-up to 64 KiB. Provide `business_id` and a valid phone. Form aliases include
-`vorname` + `nachname`, `telefon` / `tel`, `adresse` / `strasse`, `plz`,
-`ort`, `bezirk`, `geraet`, `marke`, `modell` and `nachricht` / `message`.
-A filled `_honey`, `honeypot` or `_gotcha` field returns success without a write.
+`saveEnquiry(env, fields, businessId)` accepts a plain object, `FormData` or
+`URLSearchParams`. `businessId` defaults to `fixwerk` and must be a key of
+`areaFees`. A valid phone is required. Aliases:
 
-A nonempty `gclid` or the pair `utm_source=google` and `utm_medium=cpc`
-selects **Google Ads**. Otherwise the source is **Website**. The complete
-submitted object is retained in `jobs.raw_enquiry`. The inbox and job details
-show the landing page host and path without query parameters or fragments.
-Failures return `{"ok":false,"error":"…"}` without database diagnostics.
+| App field | Accepted names |
+| --- | --- |
+| Name | `name`, or `vorname` + `nachname` |
+| Phone | `phone`, `telefon`, `tel` |
+| Email | `email` |
+| Street | `address`, `adresse`, `strasse` |
+| Postcode, city, area | `plz` / `zip`, `ort` / `city`, `bezirk` / `area` |
+| Appliance, brand, model | `geraet` / `service`, `marke` / `brand` / `appliance_brand`, `modell` / `model` |
+| Problem | `problem`, `nachricht`, `message` |
+| Language | `lang`, `language` (`de` or `en`) |
+| Landing page | `page_url`, `_url`, `landing_page`, `source_page` |
+
+A filled `_honey`, `honeypot`, `_gotcha` or `bot-field` returns `{ ok: true }`
+without a write. A `gclid`, `gbraid` or `wbraid` (in the fields or the page
+address), or the pair `utm_source=google` and `utm_medium=cpc`, selects
+**Google Ads**. Otherwise the source is **Website**. All submitted fields are
+kept in `jobs.raw_enquiry`, plus `page_url` when it came under another name.
+The inbox and job details show the landing page host and path without query
+parameters or fragments.
