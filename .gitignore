@@ -5,3 +5,7 @@ node_modules/
 !.dev.vars.example
 .env*
 .DS_Store
+# App exports contain customer data
+*-backup.json
+*-customers.csv
+*-jobs.csv

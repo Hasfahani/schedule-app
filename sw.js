@@ -1,7 +1,8 @@
 const prefix = 'schedule-shell-';
-const cacheName = prefix + 'v6';
+const cacheName = prefix + 'v7';
 const shell = [
-  '/', '/index.html', '/css/styles.css', '/manifest.json',
+  // Pages redirects /index.html to /, so only / is precached.
+  '/', '/css/styles.css', '/manifest.json',
   '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/visit.svg',
   '/js/app.js', '/js/ui.js', '/js/icons.js', '/js/install.js', '/js/config.js',
   '/js/examples.js', '/js/businesses.js', '/js/data.js', '/js/data-local.js', '/js/data-supabase.js', '/js/auth.js', '/js/network.js',

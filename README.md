@@ -38,13 +38,14 @@ existing customers and jobs. Run each numbered migration **once**, in order.
    turn off **Allow new users to sign up**. Keep anonymous sign-ins off and
    the Email provider enabled. Click **Save changes**.
 5. Under **Authentication → URL Configuration**, set **Site URL** to
-   `https://YOUR-PAGES-PROJECT.pages.dev/`, replacing the placeholder with your
-   actual scheduler address. Click **Save changes**. Under **Redirect URLs → Add URL**
-   add that same exact URL with the trailing slash. The app requests the root of
-   its current origin for password resets. For local testing add `http://127.0.0.1:8076/`.
-   When the domain changes, return here, update **both** entries and remove
-   unused addresses. Use the planner URL, separate from the website form URL.
-   See [Auth redirects](https://supabase.com/docs/guides/auth/redirect-urls).
+   `https://planer.fixwerkserviceberlin.de/` and click **Save changes**. Under
+   **Redirect URLs → Add URL** add that same exact URL with the trailing slash.
+   The app requests the root of its current origin for password resets. For
+   local testing also add `http://127.0.0.1:8076/`. Sign-in works before the
+   domain is live; only reset links depend on these entries. When the domain
+   changes, return here, update **both** entries and remove unused addresses.
+   See [Deploy step 5](#5-point-supabase-auth-to-the-domain) and
+   [Auth redirects](https://supabase.com/docs/guides/auth/redirect-urls).
 6. In **Authentication → Users → Add user → Create new user**, enter the
    Fixwerk email and a strong password. Select **Auto Confirm User**, click
    **Create user**, open the user and copy the **User UID**.
@@ -82,6 +83,184 @@ existing customers and jobs. Run each numbered migration **once**, in order.
     provider's credentials and verified sender, then save. Keep the standard
     password recovery email link.
 
+## Deploy to Cloudflare Pages
+
+Pages serves the repository root as static files, plus one Pages Function at
+`/api/enquiry`. There is no build step. The live address is
+`https://planer.fixwerkserviceberlin.de/`.
+
+**Everything in this repository is public.** The GitHub repository is public,
+and Pages serves every file in the root, including this README and the SQL.
+That is safe only because no secret is ever committed. Secrets live only in
+Cloudflare and Supabase.
+
+### 1. Before the first deploy
+
+- Complete Supabase steps 1–9 above, so [js/config.js](js/config.js) holds the
+  project URL and the anon key.
+- In [js/businesses.js](js/businesses.js), replace Fixwerk's
+  `phone: '[Telefonnummer]'` and `reviewLink` with the real number and the
+  Google review link. Customers see both in WhatsApp messages.
+- Run `node --test`. All tests must pass.
+- Commit, then run `git push -u origin main`. Cloudflare deploys from GitHub,
+  not from this computer. Do not run `wrangler pages deploy` in the working
+  folder: it uploads whatever lies there, including untracked local files.
+
+### 2. Connect the repository
+
+1. Sign in at [dash.cloudflare.com](https://dash.cloudflare.com) with the
+   account that holds the `fixwerkserviceberlin.de` zone.
+2. In the sidebar open **Workers & Pages** (in newer dashboards under
+   **Compute**). Click **Create application**.
+3. Choose **Pages → Import an existing Git repository**. If only Worker options
+   appear, click **Looking to deploy Pages? Get started**.
+4. Click **Connect GitHub**. In the GitHub window pick your account, choose
+   **Only select repositories → schedule-app** and click **Install & Authorize**.
+5. Back in Cloudflare, select `schedule-app` and click **Begin setup**.
+6. Fill in the form and leave the environment variables empty for now:
+
+   | Field | Value |
+   | --- | --- |
+   | Project name | `fixwerk-planer` (gives `fixwerk-planer.pages.dev`) |
+   | Production branch | `main` |
+   | Framework preset | `None` |
+   | Build command | leave empty |
+   | Build output directory | `/` |
+   | Root directory (advanced) | leave empty |
+
+7. Click **Save and Deploy** and wait for **Success**. Click **Continue to
+   project** and open the `pages.dev` link. The **Planer** login must appear.
+   Pages finds `functions/` by itself and serves `/api/enquiry`.
+
+### 3. Set the server variables
+
+1. In the project open **Settings → Variables and Secrets**.
+2. For **Production**, click **Add** and create these three entries. See
+   [Pages bindings](https://developers.cloudflare.com/pages/functions/bindings/)
+   and [Supabase API keys](https://supabase.com/docs/guides/getting-started/api-keys).
+
+   | Name | Type | Value |
+   | --- | --- | --- |
+   | `SUPABASE_URL` | Text | Project URL from Supabase **Connect**, e.g. `https://PROJECT_REF.supabase.co` |
+   | `SUPABASE_SERVICE_KEY` | Secret | Server secret key (`sb_secret_…`) or legacy `service_role` key from **Project Settings → API Keys** |
+   | `FORM_SECRET` | Secret | Random value, generated with the command below |
+
+3. Click **Save**.
+4. Variables reach only new deployments. Open **Deployments**, then on the
+   latest production deployment click **⋯ → Retry deployment**.
+5. Leave **Preview** empty. Preview deployments then answer `401` and never
+   write live data.
+
+Generate `FORM_SECRET` locally and paste the output into Cloudflare. Paste the
+same value into the website project, see [Website form handler](#website-form-handler).
+Use a different value for local tests.
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Never put either secret in `js/config.js`, public files, browser JavaScript,
+form fields or logs. Anyone holding the form secret can submit for any
+configured business, so keep it in website server code you control.
+
+### 4. Add planer.fixwerkserviceberlin.de
+
+1. In the Pages project open **Custom domains → Set up a custom domain**.
+2. Enter `planer.fixwerkserviceberlin.de` and click **Continue**.
+3. The zone already uses Cloudflare nameservers, so Cloudflare offers to create
+   the record. Click **Activate domain**. It adds a proxied
+   `CNAME planer → fixwerk-planer.pages.dev`.
+4. Wait until the status shows **Active**, including the certificate. This
+   usually takes a few minutes. Then open `https://planer.fixwerkserviceberlin.de/`.
+
+- Never create the CNAME by hand before step 2. A CNAME without the Pages
+  entry returns error 522. If the zone is in another Cloudflare account, finish
+  step 2 first, then add the CNAME in that account under **DNS → Records**.
+- If the website's Worker uses a wildcard route such as
+  `*fixwerkserviceberlin.de/*`, it also catches `planer.`. Check under the zone's
+  **Workers Routes** and narrow it to the website's own hosts.
+
+### 5. Point Supabase Auth to the domain
+
+1. In Supabase open **Authentication → URL Configuration**.
+2. Set **Site URL** to `https://planer.fixwerkserviceberlin.de/` and click
+   **Save changes**.
+3. Under **Redirect URLs** click **Add URL**, enter
+   `https://planer.fixwerkserviceberlin.de/` and save.
+4. Delete any `pages.dev` or placeholder entry with its trash icon. Keep
+   `http://127.0.0.1:8076/` only while you test locally.
+5. In the app sign out, tap **Passwort vergessen** and open the emailed link.
+   It must open `planer.fixwerkserviceberlin.de`. External addresses need the
+   custom SMTP from Supabase step 10.
+
+### 6. Check the live endpoint
+
+Run this in PowerShell. Type `curl.exe`, not `curl`, which is a different
+command in Windows PowerShell. It sends a wrong secret and writes nothing.
+
+```powershell
+curl.exe -si https://planer.fixwerkserviceberlin.de/api/enquiry -H "X-Form-Secret: wrong" -d "business_id=fixwerk"
+```
+
+Expect status `401` and the body `{"ok":false,"error":"Unauthorized"}`.
+
+| Result | Meaning |
+| --- | --- |
+| `401` with that JSON | Correct |
+| `404` or an HTML page | The function is missing. Check the build log and that `functions/api/enquiry.js` is on `main`. |
+| `405` | The request was a GET. `-d` makes it a POST. |
+| `Could not resolve host` | The custom domain is not active yet. |
+
+To confirm that the real secret is set, without writing data, use an unknown
+business. `Read-Host` keeps the secret out of the command history.
+
+```powershell
+$secret = Read-Host 'FORM_SECRET'
+curl.exe -s https://planer.fixwerkserviceberlin.de/api/enquiry -H "X-Form-Secret: $secret" -d "business_id=unknown&tel=01761234567"
+```
+
+`{"ok":false,"error":"Unknown business_id"}` means the secret matched. `401`
+means the variable is missing or the deployment was not retried. Then run
+the full test in [Check the live app](#check-the-live-app).
+
+### Shipping updates
+
+1. Change the code. In [sw.js](sw.js) raise `cacheName` (for example `v7` to
+   `v8`) and in [js/config.js](js/config.js) raise `version`. Without the
+   cache bump, installed phones keep the old files.
+2. Run `node --test`, commit and push `main`. Cloudflare deploys within a minute.
+3. On the phone close the app completely and open it twice. **Einstellungen**
+   shows the new version.
+
+To undo a bad release, open **Deployments**, pick the previous production
+deployment and click **⋯ → Rollback to this deployment**.
+
+## Install on the phone
+
+Always install from `https://planer.fixwerkserviceberlin.de/`. A link with
+`?demo=1` installs the demo instead.
+
+**iPhone (Safari)**
+
+1. Open **Safari** and enter `planer.fixwerkserviceberlin.de`. Wait for the login.
+2. Tap **Teilen** (the square with the arrow) in the toolbar.
+3. Scroll down and tap **Zum Home-Bildschirm**. If it is missing, tap
+   **Aktionen bearbeiten** and add it.
+4. Check the name and tap **Hinzufügen**.
+5. Open the new icon and sign in once. The installed app keeps its own
+   login, separate from Safari.
+
+**Android (Chrome)**
+
+1. Open **Chrome** and enter `planer.fixwerkserviceberlin.de`. Wait for the login.
+2. Tap **⋮** at the top right, then **App installieren**. On some phones it is
+   **Zum Startbildschirm hinzufügen → Installieren**.
+3. Confirm with **Installieren**. The icon appears on the home screen.
+4. Open it and sign in if asked.
+
+To test, switch on airplane mode and open the app. It must start and show the
+offline banner. Saving stays disabled until the connection returns.
+
 ## Check the live app
 
 From the repository root, run `python -m http.server 8076 --bind 127.0.0.1`
@@ -113,32 +292,6 @@ customer's contact changes. Another submission within ten minutes returns
 the next submission creates a new job linked to the same customer. Blank fields
 do not erase existing details. Without a name, a new customer's phone is used
 as the display name. Missing language defaults to German for new customers.
-
-## Cloudflare Pages settings for this app
-
-In **Workers & Pages → scheduling app → Settings → Variables and Secrets**,
-add exactly these three bindings for production. Encrypt the two secrets,
-save, then deploy again. For preview deployments use separate test values.
-See [Cloudflare Pages bindings](https://developers.cloudflare.com/pages/functions/bindings/)
-and [Supabase API keys](https://supabase.com/docs/guides/getting-started/api-keys).
-
-| Name | Type | Value |
-| --- | --- | --- |
-| `SUPABASE_URL` | Text | Project URL from Supabase Connect, e.g. `https://PROJECT_REF.supabase.co` |
-| `SUPABASE_SERVICE_KEY` | Encrypted secret | Project server secret key or legacy `service_role` JWT from Supabase Settings → API Keys |
-| `FORM_SECRET` | Encrypted secret | A random secret shared only with the trusted website form handler |
-
-Generate a new shared secret locally with the following command and save its
-output in the two server environments. Use separate values for local and live tests.
-
-```powershell
-node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
-```
-
-Only the scheduling app needs the Supabase server key. Never put either secret
-in `js/config.js`, public files, browser JavaScript, form fields or logs. A holder
-of the shared secret can submit for any configured business. Set the business ID
-in trusted server code after reading the form.
 
 ## Website form handler
 
@@ -175,6 +328,71 @@ ctx.waitUntil(forwardEnquiry(env, fields).catch(() => {
 Forwarding runs in the background. The email must still go out if forwarding
 times out or fails. Do not copy the browser's headers into this call. The API
 does not enable CORS and rejects requests carrying Origin or Sec-Fetch-Site.
+
+## Add the next business
+
+All businesses share one app, one Supabase project and one address. The
+signed-in user's profile decides which business and branding appear. RLS keeps
+the data apart, so no SQL change is needed. The example below uses the ID `elektro`.
+
+1. Collect from the owner: name, short name, city, phone, website, Google
+   review link, brand colour, services, brands (or none), areas with fees,
+   opening hours, slot length and jobs per slot, sources, whether partners
+   take jobs, and the de/en message texts. Ask about anything missing.
+2. In [js/businesses.js](js/businesses.js), copy the whole `const plumber = { … };`
+   block, paste it below and rename it `const elektro = { … };`. Edit every field.
+   - `hours`: one `['08:00', '17:00']` pair per weekday, `0` is Sunday, `null` is closed.
+   - `slots`: `length` in minutes, `capacity` jobs per slot, `exact: true` for
+     exact start times instead of time windows.
+   - `areas`: `fee: null` when the business has no travel fee.
+   - `flags.partnerJobs`: `true` only if partners take jobs.
+   - `examples: []`, or fictional demo jobs added in [js/examples.js](js/examples.js).
+   - `templates`: only the placeholders `{name}`, `{service}`, `{date}`,
+     `{weekday}`, `{slot_start}`, `{slot_end}`, `{fee}`, `{phone}`, `{review_link}`.
+3. Add the ID to `export const businesses = { fixwerk, plumber, elektro };`.
+   Use lowercase letters only. The database accepts `a-z`, `0-9`, `-` and `_`.
+4. Serve the repo locally and open `http://127.0.0.1:8076/?demo=1&business=elektro`.
+   Check every screen, the fee prefill and the WhatsApp texts.
+5. Raise `cacheName` in `sw.js` and `version` in `js/config.js`, run
+   `node --test`, commit and push. Cloudflare deploys it.
+6. In Supabase open **Authentication → Users → Add user → Create new user**,
+   enter their email and password, select **Auto Confirm User** and copy the
+   **User UID**. In **SQL Editor** run:
+
+   ```sql
+   insert into public.profiles (user_id, business_id)
+   values ('PASTE-USER-UID'::uuid, 'elektro');
+   ```
+
+7. Send the owner the address and the [phone install steps](#install-on-the-phone).
+   For their own subdomain, repeat [Deploy step 4](#4-add-planerfixwerkserviceberlinde)
+   with the new name and add its URL under Supabase **Redirect URLs**.
+8. If they have a website form, its server handler posts with
+   `business_id: 'elektro'` as in [Website form handler](#website-form-handler).
+   All businesses share one `FORM_SECRET`, so only add it to website code you run.
+
+## Monthly backup
+
+Keep your own copy each month. Supabase backups depend on the plan, and Free
+projects can pause after a period without use. Check the current terms on your Supabase
+organization's **Billing** page.
+
+On the first working day of each month, preferably on a computer:
+
+1. Open `https://planer.fixwerkserviceberlin.de/` and sign in.
+2. Tap the small gear icon (**Einstellungen**).
+3. Under **Daten exportieren** tap **Alle Daten als JSON**. This saves
+   `fixwerk-YYYY-MM-DD-backup.json` with all customers, jobs and photos.
+4. Tap **Kunden als CSV** and **Aufträge als CSV**. This saves
+   `…-customers.csv` and `…-jobs.csv`, which open in Excel.
+5. Move the three files to one encrypted place, such as an encrypted USB stick
+   or an encrypted cloud folder. Never send them by email or WhatsApp, and never
+   put them in this repository. `.gitignore` blocks these file names as a safety net.
+6. Check that the JSON file is not tiny and contains recent jobs.
+7. Delete backups older than 12 months. Keep customer data no longer than needed.
+
+Each login exports only its own business. The app has no import button. The
+JSON file is a complete record for rebuilding data in Supabase with SQL.
 
 ## Local verification with PowerShell
 
