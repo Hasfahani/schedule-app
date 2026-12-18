@@ -156,7 +156,7 @@ main { flex: 1; overflow-y: auto; padding: var(--s4) var(--right) var(--s8) var(
 .overview:focus-visible { outline-offset: -3px; }
 .banner {
   display: block; color: var(--on-brand); font-weight: var(--bold);
-  padding: var(--s4); background: var(--brand) url('/icons/visit.svg') right var(--s2) center / min(40%, 168px) auto no-repeat;
+  padding: var(--s4); background: var(--brand) url('../icons/visit.svg') right var(--s2) center / min(40%, 168px) auto no-repeat;
 }
 .banner .inline { gap: var(--s2); }
 .banner .inline svg { width: var(--title); height: var(--title); }

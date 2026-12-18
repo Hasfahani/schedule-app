@@ -24,16 +24,17 @@ Wait for explicit approval before starting the next phase.
 3. Provide `website/planer-enquiry.js` for the website's server to save enquiries
    straight into Supabase. Test mapping, unknown-business, missing-phone,
    duplicate and Google Ads cases, and document the website integration in README.
-4. Finish README with GitHub Pages deployment, the custom subdomain, website
-   secrets, phone installation, onboarding another business and export backups.
+4. Finish README with GitHub Pages deployment, website secrets, phone
+   installation, onboarding another business and export backups.
 
 ## Architecture
 
 - Use plain HTML, CSS and vanilla JavaScript ES modules. No framework, bundler or
   build step. Keep code readable, comments short and dependencies minimal.
-- Serve the repository root with GitHub Pages from `main` and `/ (root)` at
-  planer.fixwerkserviceberlin.de, using `CNAME` and `.nojekyll`. No build step and
-  no server code in this repo. Treat every file as public.
+- Serve the repository with GitHub Pages from `main` and `/ (root)` at
+  https://hasfahani.github.io/schedule-app/, using `.nojekyll`. Keep all app paths
+  relative so the subfolder works. No build step and no server code in this repo.
+  Treat every file as public.
 - Use Supabase in EU Frankfurt for Postgres, Auth and Storage. Pin supabase-js
   to an exact CDN version. Only the public URL and anon key go in `js/config.js`.
 - Configure all business differences in `js/businesses.js`, keyed by business ID

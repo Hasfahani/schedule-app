@@ -2,7 +2,7 @@
 
 The same app serves Fixwerk and Binfet. The browser uses a persistent Supabase
 session and reads the signed-in user's profile before showing business data.
-GitHub Pages hosts it as static files at `https://planer.fixwerkserviceberlin.de/`.
+GitHub Pages hosts it as static files at `https://hasfahani.github.io/schedule-app/`.
 The website's own server saves form enquiries straight into Supabase with
 [website/planer-enquiry.js](website/planer-enquiry.js). One transaction
 deduplicates the enquiry, updates the customer and creates a `neu` job.
@@ -40,13 +40,13 @@ existing customers and jobs. Run each numbered migration **once**, in order.
    turn off **Allow new users to sign up**. Keep anonymous sign-ins off and
    the Email provider enabled. Click **Save changes**.
 5. Under **Authentication → URL Configuration**, set **Site URL** to
-   `https://planer.fixwerkserviceberlin.de/` and click **Save changes**. Under
+   `https://hasfahani.github.io/schedule-app/` and click **Save changes**. Under
    **Redirect URLs → Add URL** add that same exact URL with the trailing slash.
    The app requests the root of its current origin for password resets. For
    local testing also add `http://127.0.0.1:8076/`. Sign-in works before the
    domain is live; only reset links depend on these entries. When the domain
    changes, return here, update **both** entries and remove unused addresses.
-   See [Deploy step 5](#5-point-supabase-auth-to-the-domain) and
+   See [Deploy step 3](#3-point-supabase-auth-to-the-address) and
    [Auth redirects](https://supabase.com/docs/guides/auth/redirect-urls).
 6. In **Authentication → Users → Add user → Create new user**, enter the
    Fixwerk email and a strong password. Select **Auto Confirm User**, click
@@ -70,7 +70,7 @@ existing customers and jobs. Run each numbered migration **once**, in order.
    ```
 
    This file is public. **Never put a service key, database password or form
-   secret here.** Cloudflare function bindings do not fill in static JS files.
+   secret here.**
    Save the file and serve the updated app. A hosted copy needs a new deployment.
 9. In **SQL Editor → New query**, paste [rls_test.sql](supabase/tests/rls_test.sql)
    and click **Run** as `postgres`. Expect success with no rows. The script creates
@@ -87,10 +87,10 @@ existing customers and jobs. Run each numbered migration **once**, in order.
 
 ## Deploy with GitHub Pages
 
-GitHub Pages serves the repository root as static files. There is no build
-step and no server code in this repository. The live address is
-`https://planer.fixwerkserviceberlin.de/`. The app works only at that domain
-root, not at `hasfahani.github.io/schedule-app/`.
+GitHub Pages serves the repository as static files. There is no build step and
+no server code in this repository. The live address is
+`https://hasfahani.github.io/schedule-app/`. All paths are relative, so the app
+works in that subfolder and would also work at the root of an own domain later.
 
 **Everything in this repository is public.** The GitHub repository is public,
 and Pages serves every file in it, including this README and the SQL. That is
@@ -100,15 +100,14 @@ only in the website's server secrets.
 ### 1. Before the first deploy
 
 - Complete Supabase steps 1–9 above, so [js/config.js](js/config.js) holds the
-  project URL and the anon key.
+  project URL and the anon key. Without them the live address runs the demo.
 - In [js/businesses.js](js/businesses.js), replace Fixwerk's
   `phone: '[Telefonnummer]'` and `reviewLink` with the real number and the
   Google review link. Customers see both in WhatsApp messages.
 - Run `node --test`. All tests must pass.
 - Commit and run `git push`. GitHub Pages publishes what is on `main`.
 
-[CNAME](CNAME) holds the domain for GitHub Pages. [.nojekyll](.nojekyll) makes
-GitHub publish the files unchanged.
+[.nojekyll](.nojekyll) makes GitHub publish the files unchanged.
 
 ### 2. Turn on GitHub Pages
 
@@ -119,69 +118,32 @@ GitHub publish the files unchanged.
 4. Under **Branch** choose `main` and `/ (root)`, then click **Save**.
 5. Open the **Actions** tab. Wait until **pages build and deployment** shows a
    green tick, usually about a minute.
-6. Back in **Settings → Pages**, **Custom domain** should show
-   `planer.fixwerkserviceberlin.de`. If it is empty, type it and click **Save**.
-   The DNS check fails until step 3 is done.
+6. Open `https://hasfahani.github.io/schedule-app/`. The **Planer** login appears.
 
-### 3. Add the DNS record
-
-The domain's DNS is managed at Cloudflare. This step adds one DNS record there
-and nothing else.
-
-1. Sign in at [dash.cloudflare.com](https://dash.cloudflare.com) and click
-   `fixwerkserviceberlin.de`.
-2. Open **DNS → Records** and click **Add record**.
-3. Fill in:
-
-   | Field | Value |
-   | --- | --- |
-   | Type | `CNAME` |
-   | Name | `planer` |
-   | Target | `hasfahani.github.io` |
-   | Proxy status | **DNS only** (grey cloud) |
-   | TTL | Auto |
-
-4. Click **Save**. Keep the record on **DNS only**, or GitHub cannot issue the
-   HTTPS certificate.
-5. If the website's Worker uses a wildcard route such as
-   `*fixwerkserviceberlin.de/*`, check the zone's **Workers Routes**. With
-   **DNS only** the route does not apply to `planer.`, but never proxy this record.
-
-### 4. Turn on HTTPS and protect the domain
-
-1. In GitHub **Settings → Pages**, wait for **DNS check successful**.
-2. Tick **Enforce HTTPS**. It stays greyed out until the certificate is ready,
-   which can take up to an hour. Reload the page to check.
-3. Recommended: verify the domain so no other GitHub account can claim
-   `planer.`. Click your profile picture → **Settings → Pages → Add a domain**,
-   enter `fixwerkserviceberlin.de` and click **Add domain**. GitHub shows a TXT
-   record. In Cloudflare **DNS → Records → Add record**, choose **TXT** and
-   paste that name and value, then save. Back on GitHub click **Verify**.
-
-### 5. Point Supabase Auth to the domain
+### 3. Point Supabase Auth to the address
 
 1. In Supabase open **Authentication → URL Configuration**.
-2. Set **Site URL** to `https://planer.fixwerkserviceberlin.de/` and click
+2. Set **Site URL** to `https://hasfahani.github.io/schedule-app/` and click
    **Save changes**.
 3. Under **Redirect URLs** click **Add URL**, enter
-   `https://planer.fixwerkserviceberlin.de/` and save.
+   `https://hasfahani.github.io/schedule-app/` and save.
 4. Delete any placeholder entry with its trash icon. Keep
    `http://127.0.0.1:8076/` only while you test locally.
 5. In the app sign out, tap **Passwort vergessen** and open the emailed link.
-   It must open `planer.fixwerkserviceberlin.de`. External addresses need the
+   It must open `hasfahani.github.io/schedule-app`. External addresses need the
    custom SMTP from Supabase step 10.
 
-### 6. Check the live site
+### 4. Check the live site
 
 Run these in PowerShell. Type `curl.exe`, not `curl`, which is a different
 command in Windows PowerShell.
 
 ```powershell
-curl.exe -sI https://planer.fixwerkserviceberlin.de/
+curl.exe -sI https://hasfahani.github.io/schedule-app/
 ```
 
 Expect `HTTP/1.1 200 OK` (or `HTTP/2 200`) and `server: GitHub.com`.
-`Could not resolve host` means the DNS record is missing or still spreading.
+`404` means Pages is not turned on yet or still publishing.
 
 The anon key in `js/config.js` is public. Check that it cannot create
 enquiries. Replace `PROJECT_REF` and `ANON_KEY` with the two values from
@@ -215,12 +177,12 @@ previous state again.
 
 ## Install on the phone
 
-Always install from `https://planer.fixwerkserviceberlin.de/`. A link with
+Always install from `https://hasfahani.github.io/schedule-app/`. A link with
 `?demo=1` installs the demo instead.
 
 **iPhone (Safari)**
 
-1. Open **Safari** and enter `planer.fixwerkserviceberlin.de`. Wait for the login.
+1. Open **Safari** and enter `hasfahani.github.io/schedule-app`. Wait for the login.
 2. Tap **Teilen** (the square with the arrow) in the toolbar.
 3. Scroll down and tap **Zum Home-Bildschirm**. If it is missing, tap
    **Aktionen bearbeiten** and add it.
@@ -230,7 +192,7 @@ Always install from `https://planer.fixwerkserviceberlin.de/`. A link with
 
 **Android (Chrome)**
 
-1. Open **Chrome** and enter `planer.fixwerkserviceberlin.de`. Wait for the login.
+1. Open **Chrome** and enter `hasfahani.github.io/schedule-app`. Wait for the login.
 2. Tap **⋮** at the top right, then **App installieren**. On some phones it is
    **Zum Startbildschirm hinzufügen → Installieren**.
 3. Confirm with **Installieren**. The icon appears on the home screen.
@@ -358,7 +320,7 @@ the data apart, so no SQL change is needed. The example below uses the ID `elekt
 4. Serve the repo locally and open `http://127.0.0.1:8076/?demo=1&business=elektro`.
    Check every screen, the fee prefill and the WhatsApp texts.
 5. Raise `cacheName` in `sw.js` and `version` in `js/config.js`, run
-   `node --test`, commit and push. Cloudflare deploys it.
+   `node --test`, commit and push. GitHub Pages publishes it.
 6. In Supabase open **Authentication → Users → Add user → Create new user**,
    enter their email and password, select **Auto Confirm User** and copy the
    **User UID**. In **SQL Editor** run:
@@ -369,9 +331,8 @@ the data apart, so no SQL change is needed. The example below uses the ID `elekt
    ```
 
 7. Send the owner the address and the [phone install steps](#install-on-the-phone).
-   GitHub Pages gives one repository one domain, so all businesses use
-   `planer.fixwerkserviceberlin.de`. After login the app shows their own name
-   and colour.
+   All businesses use the same address. After login the app shows their own
+   name and colour.
 8. For a website form, add their area fees to `areaFees` in
    [website/planer-enquiry.js](website/planer-enquiry.js). `node --test` checks that they
    match. Their website server then calls `saveEnquiry(env, fields, 'elektro')`.
@@ -386,7 +347,7 @@ organization's **Billing** page.
 
 On the first working day of each month, preferably on a computer:
 
-1. Open `https://planer.fixwerkserviceberlin.de/` and sign in.
+1. Open `https://hasfahani.github.io/schedule-app/` and sign in.
 2. Tap the small gear icon (**Einstellungen**).
 3. Under **Daten exportieren** tap **Alle Daten als JSON**. This saves
    `fixwerk-YYYY-MM-DD-backup.json` with all customers, jobs and photos.

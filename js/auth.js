@@ -48,7 +48,7 @@ function accountForm(main, auth, mode, initialEmail = '', message = '') {
       try {
         const address = email.value.trim();
         const { data, error } = forgot
-          ? await auth.resetPasswordForEmail(address, { redirectTo: location.origin + '/' })
+          ? await auth.resetPasswordForEmail(address, { redirectTo: new URL('./', location.href).href })
           : reset ? await auth.updateUser({ password: password.value })
             : await auth.signInWithPassword({ email: address, password: password.value });
         if (error) {
@@ -104,7 +104,7 @@ export async function authenticate(main) {
     if (event === 'SIGNED_OUT' || (session && session.user.id !== user.id)) {
       // Clear any open sheet and business information, including in other tabs.
       document.body.replaceChildren();
-      if (!signingOut) location.replace('/');
+      if (!signingOut) location.replace('./');
     }
   });
   const logout = async () => {
@@ -114,7 +114,7 @@ export async function authenticate(main) {
     try {
       await auth.signOut({ scope: 'local' });
     } finally {
-      location.replace('/');
+      location.replace('./');
     }
   };
   return { client, user, logout };
