@@ -28,9 +28,30 @@ export function settings(ctx) {
   }
 
   const item = (title, action) => btn([title, icon('download')], action, 'plain');
+  const topic = ([title, text]) => h('details', {}, h('summary', {}, title), h('p', {}, text));
+  const help = [
+    ['Neue Anfrage aufnehmen', 'Unten auf „+“ tippen. Nur Name und Telefon sind Pflicht. Ist die Nummer schon bekannt, ' +
+      'schlägt die App den Kunden vor und übernimmt seine Daten. Gerät, Marke und Gebiet antippen. ' +
+      'Die Anfahrtsgebühr wird aus dem Gebiet eingetragen und lässt sich ändern.'],
+    ['Termin geben', 'Unter „Anfragen“ bei der Anfrage „Termin geben“ tippen, dann Tag und Zeitfenster wählen. ' +
+      'Ist ein Zeitfenster voll, erscheint ein Hinweis. Buchen geht trotzdem.'],
+    ['Termin bestätigen', 'Nach dem Speichern „Termin per WhatsApp bestätigen“ tippen. WhatsApp öffnet sich mit ' +
+      'fertigem Text, nur noch senden. Die Sprache stellen Sie beim Kunden unter „Nachrichtensprache“ ein.'],
+    ['Der Arbeitstag', '„Heute“ zeigt alle Termine nach Uhrzeit. Mit „Anrufen“, „Route“ und „Bin unterwegs“ ' +
+      'erreichen Sie den Kunden schnell. Unter „Erinnerungen für morgen“ mit „Erinnern“ die Kunden von morgen benachrichtigen.'],
+    ['Auftrag abschließen', '„Erledigt“ tippen. Danach mit „Bewertung anfragen“ den Bewertungslink per WhatsApp senden. ' +
+      'Unter „Status ändern“ gibt es auch „Wartet auf Teil“ und „Absagen“. Arbeitsnotizen stehen direkt im Auftrag.'],
+    ['Kunden finden', 'Unter „Kunden“ nach Name, Telefon oder Straße suchen. Dort steht der ganze Verlauf. ' +
+      '„Neuer Auftrag für diesen Kunden“ legt sofort einen neuen Auftrag an.'],
+    ctx.business.flags.partnerJobs && ['Aufträge für Partner', 'Im Auftrag über „Auftrag bearbeiten“ bei „Ausgeführt von“ ' +
+      '„Partner“ wählen und den Namen eintragen. Das bleibt intern und steht nie in Nachrichten an Kunden.'],
+    ['Daten sichern', 'Einmal im Monat unten „Alle Daten als JSON“ exportieren und die Datei sicher aufbewahren.']
+  ].filter(Boolean);
   return box('stack narrow settings', h('h1', {}, 'Einstellungen'),
     box('card profile', h('h3', {}, ctx.business.name), h('p', { class: 'muted' }, (ctx.demo ? 'Demo' : 'Live') + ' · Version ' + version),
       ctx.demo && h('p', {}, 'Die Beispieldaten bleiben in diesem Browser. Bewertungslinks und markierte Kontaktdaten sind Platzhalter.')),
+    h('h2', {}, 'So funktioniert’s'),
+    box('card list', ...help.map(topic)),
     h('h2', {}, 'Daten exportieren'),
     box('card list', item('Kunden als CSV', () => exportFile('customers')),
       item('Aufträge als CSV', () => exportFile('jobs')), item('Alle Daten als JSON', () => exportFile())),
