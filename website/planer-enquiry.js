@@ -2,7 +2,7 @@
 // Copy this file unchanged into the website's server code (e.g. its Worker).
 // It needs SUPABASE_URL and SUPABASE_SERVICE_KEY as server secrets and must
 // never run in a browser. It has no imports, so it works as a single file.
-// Tests in the app repo keep the phone rule and area fees in sync.
+// Tests in the app repo keep the phone and email rules and area fees in sync.
 
 // Travel fee per business and area, mirroring js/businesses.js.
 export const areaFees = {
@@ -29,6 +29,12 @@ export function normalizePhone(value) {
   }
   number = number.replace(/^\+490/, '+49');
   return /^\+[1-9]\d{5,14}$/.test(number) ? number : '';
+}
+
+// Same rule as js/lib/phone.js: a valid email, otherwise ''.
+export function normalizeEmail(value) {
+  const email = String(value ?? '').trim();
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : '';
 }
 
 // Accept a plain object, FormData or URLSearchParams. Repeated keys become arrays.
@@ -69,8 +75,10 @@ export function toEnquiry(fields, businessId = 'fixwerk') {
   const raw = plain(fields);
   const get = reader(raw);
   if (get(1, '_honey', 'honeypot', '_gotcha', 'bot-field')) return { skip: true };
+  // A phone or an email is enough. The original values stay in p_raw.
   const phone = normalizePhone(get(64, 'phone', 'telefon', 'tel'));
-  if (!phone) return { error: 'Valid phone required' };
+  const email = normalizeEmail(get(254, 'email'));
+  if (!phone && !email) return { error: 'Valid phone or email required' };
 
   const pageUrl = get(1000, 'page_url', '_url', 'landing_page', 'source_page');
   if (pageUrl && !get(1, 'page_url')) raw.page_url = pageUrl;
@@ -88,7 +96,7 @@ export function toEnquiry(fields, businessId = 'fixwerk') {
   return {
     p_business: businessId,
     p_customer: {
-      name, phone, email: get(254, 'email'),
+      name, phone: phone || null, email,
       street: get(240, 'address', 'adresse', 'strasse', 'straße'),
       zip: get(20, 'plz', 'zip'), city: get(120, 'ort', 'city'), area,
       language: ['de', 'en'].includes(language) ? language : null

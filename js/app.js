@@ -180,7 +180,7 @@ async function reload(page) {
   } else if (active) {
     dialog.querySelector('.photos')?.replaceWith(gallery(ctx, active.id));
   }
-  const enquiry = jobs.find(job => job.status === 'neu' && job.enquiry_phone && !existing.has(job.id));
+  const enquiry = jobs.find(job => job.status === 'neu' && (job.enquiry_phone || job.enquiry_email) && !existing.has(job.id));
   if (enquiry) notify('Neue Anfrage: ' + ctx.customer(enquiry.customer_id).name);
 }
 

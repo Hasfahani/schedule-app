@@ -9,12 +9,38 @@ export function normalizePhone(value) {
   return /^\+[1-9]\d{5,14}$/.test(number) ? number : '';
 }
 
+// A customer can be reached by phone, by email or both. Invalid emails become ''.
+export function normalizeEmail(value) {
+  const email = String(value ?? '').trim();
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : '';
+}
+
+// Name plus a valid phone or email. A typed but invalid value is an error, never dropped.
+export function checkContact(values) {
+  const phone = normalizePhone(values.phone);
+  const email = normalizeEmail(values.email);
+  const typed = key => String(values[key] ?? '').trim() !== '';
+  if (!typed('name') || (!phone && !email)) throw new Error('Bitte Namen und Telefonnummer oder E-Mail eingeben.');
+  if (typed('phone') && !phone) throw new Error('Bitte eine gültige Telefonnummer eingeben.');
+  if (typed('email') && !email) throw new Error('Bitte eine gültige E-Mail-Adresse eingeben.');
+  return { phone: phone || null, email };
+}
+
+export function mailLink(email, subject = '', text = '') {
+  const address = normalizeEmail(email);
+  if (!address) return '';
+  const query = [subject && 'subject=' + encodeURIComponent(subject), text && 'body=' + encodeURIComponent(text)]
+    .filter(Boolean).join('&');
+  return 'mailto:' + encodeURIComponent(address).replace('%40', '@') + (query ? '?' + query : '');
+}
+
 export function waLink(phone, text = '') {
   const digits = normalizePhone(phone).slice(1);
   return digits ? 'https://wa.me/' + digits + (text ? '?text=' + encodeURIComponent(text) : '') : '';
 }
 
 export function displayPhone(phone) {
+  phone = String(phone ?? '');
   if (!phone.startsWith('+49')) return phone;
   const local = '0' + phone.slice(3);
   const length = /^0(30|40|69|89)/.test(local) ? 3 : 4;

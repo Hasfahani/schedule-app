@@ -1,4 +1,4 @@
-import { normalizePhone } from './lib/phone.js';
+import { checkContact, normalizePhone } from './lib/phone.js';
 import { moved } from './lib/slots.js';
 
 export class ConnectionError extends Error {
@@ -26,9 +26,8 @@ export async function result(request) {
 }
 
 function contact(values) {
-  const phone = normalizePhone(values.phone);
-  if (!phone || !values.name?.trim()) throw new Error('Bitte Namen und gültige Telefonnummer eingeben.');
-  const { id, email, street, zip, city, area, notes, language } = values;
+  const { phone, email } = checkContact(values);
+  const { id, street, zip, city, area, notes, language } = values;
   return { id, name: values.name.trim(), phone, email, street, zip, city, area, notes, language };
 }
 

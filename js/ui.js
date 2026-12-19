@@ -1,5 +1,5 @@
 import { icon } from './icons.js';
-import { waLink, displayPhone } from './lib/phone.js';
+import { waLink, mailLink, displayPhone } from './lib/phone.js';
 import { message } from './lib/templates.js';
 import { slotLabel } from './lib/slots.js';
 
@@ -32,10 +32,16 @@ export const address = c => [c.street, [c.zip, c.city].filter(Boolean).join(' ')
 export const jobsOn = (jobs, date) => jobs.filter(j => j.appointment_date === date &&
   !['neu', 'abgesagt'].includes(j.status)).sort((a, b) => a.slot_start.localeCompare(b.slot_start));
 
+// WhatsApp when the customer has a phone, otherwise the same text by email.
 export function whatsapp(ctx, job, kind, label, cls, onclick) {
   const customer = ctx.customer(job.customer_id);
   const text = kind ? message(ctx.business, kind, customer, job) : '';
-  const action = link([icon('wa'), label], waLink(customer.phone, text), cls, onclick);
+  const wa = waLink(customer.phone, text);
+  // Without a message, call() already offers the plain email link.
+  const mail = !wa && kind && mailLink(customer.email, ctx.business.name, text);
+  if (!wa && !mail) return null;
+  const action = wa ? link([icon('wa'), label], wa, cls, onclick)
+    : link([icon('mail'), label.replace('WhatsApp', 'E-Mail')], mail, cls, onclick);
   if (onclick) action.dataset.write = '';
   return action;
 }
@@ -66,6 +72,10 @@ export function route(ctx, customer, full = false) {
 }
 
 export function call(customer, full = false) {
+  if (!customer.phone) {
+    const mail = mailLink(customer.email);
+    return mail && h('a', { href: mail, class: full ? 'plain' : '' }, icon('mail'), full ? customer.email : 'E-Mail');
+  }
   return h('a', { href: 'tel:' + customer.phone, class: full ? 'plain' : '' },
     icon('phone'), full ? displayPhone(customer.phone) : 'Anrufen');
 }

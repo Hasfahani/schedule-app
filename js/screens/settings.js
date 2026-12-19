@@ -30,13 +30,15 @@ export function settings(ctx) {
   const item = (title, action) => btn([title, icon('download')], action, 'plain');
   const topic = ([title, text]) => h('details', {}, h('summary', {}, title), h('p', {}, text));
   const help = [
-    ['Neue Anfrage aufnehmen', 'Unten auf „+“ tippen. Nur Name und Telefon sind Pflicht. Ist die Nummer schon bekannt, ' +
+    ['Neue Anfrage aufnehmen', 'Unten auf „+“ tippen. Pflicht sind nur der Name und eine Telefonnummer oder E-Mail ' +
+      '(unter „Mehr Details“). Ist die Nummer schon bekannt, ' +
       'schlägt die App den Kunden vor und übernimmt seine Daten. Gerät, Marke und Gebiet antippen. ' +
       'Die Anfahrtsgebühr wird aus dem Gebiet eingetragen und lässt sich ändern.'],
     ['Termin geben', 'Unter „Anfragen“ bei der Anfrage „Termin geben“ tippen, dann Tag und Zeitfenster wählen. ' +
       'Ist ein Zeitfenster voll, erscheint ein Hinweis. Buchen geht trotzdem.'],
     ['Termin bestätigen', 'Nach dem Speichern „Termin per WhatsApp bestätigen“ tippen. WhatsApp öffnet sich mit ' +
-      'fertigem Text, nur noch senden. Die Sprache stellen Sie beim Kunden unter „Nachrichtensprache“ ein.'],
+      'fertigem Text, nur noch senden. Ohne Telefonnummer öffnet sich stattdessen eine E-Mail. ' +
+      'Die Sprache stellen Sie beim Kunden unter „Nachrichtensprache“ ein.'],
     ['Der Arbeitstag', '„Heute“ zeigt alle Termine nach Uhrzeit. Mit „Anrufen“, „Route“ und „Bin unterwegs“ ' +
       'erreichen Sie den Kunden schnell. Unter „Erinnerungen für morgen“ mit „Erinnern“ die Kunden von morgen benachrichtigen.'],
     ['Auftrag abschließen', '„Erledigt“ tippen. Danach mit „Bewertung anfragen“ den Bewertungslink per WhatsApp senden. ' +

@@ -30,7 +30,9 @@ existing customers and jobs. Run each numbered migration **once**, in order.
    [001_schema.sql](supabase/migrations/001_schema.sql) and click **Run**.
    Wait for success. Open another **New query**, paste all of
    [002_enquiry.sql](supabase/migrations/002_enquiry.sql) and click **Run**.
-   Use the default `postgres` role. Stop on any SQL error.
+   Then do the same with [003_email_enquiry.sql](supabase/migrations/003_email_enquiry.sql).
+   Use the default `postgres` role. Stop on any SQL error. A project that already
+   ran 001 and 002 only needs 003.
 3. Go to **Storage → Buckets → job-photos**. Confirm that **Public bucket**
    is off and the allowed type is `image/jpeg`. The first migration creates
    the bucket, its [object policies](https://supabase.com/docs/guides/storage/security/access-control)
@@ -225,20 +227,26 @@ outside this directory. Use the HTTPS address on a phone.
 
 ## Website enquiry handling
 
-A transaction lock serializes submissions for the same business and normalized
-phone. The indexed `jobs.enquiry_phone` keeps that original phone even if the
-customer's contact changes. Another submission within ten minutes returns
+An enquiry needs a phone number or an email address; either is enough. A
+transaction lock serializes submissions for the same business and contact: the
+normalized phone, or the lower-case email when there is no phone. The indexed
+`jobs.enquiry_phone` and `jobs.enquiry_email` keep the submitted contact even if
+the customer's details change. Another submission within ten minutes returns
 `{"ok":true,"duplicate":true}` without modifying either table. After ten minutes
-the next submission creates a new job linked to the same customer. Blank fields
-do not erase existing details. Without a name, a new customer's phone is used
-as the display name. Missing language defaults to German for new customers.
+the next submission creates a new job linked to the same customer. An email-only
+enquiry joins the newest customer with that email. When someone who first wrote
+by email later sends a phone, that phone is added to the same customer. Blank
+fields do not erase existing details. Without a name, a new customer's phone or
+email is used as the display name. Missing language defaults to German for new
+customers. In the app, customers without a phone get E-Mail buttons with the
+same message texts instead of WhatsApp.
 
 ## Connect the website
 
 The website's Worker saves each enquiry straight into Supabase, in the
 background. Its email and Telegram messages work exactly as before, even if
-saving fails. Enquiries without a phone number (email only) are not saved in
-the app, because the app identifies customers by phone. They still arrive by email.
+saving fails. Enquiries with only an email address are saved too. Each lead logs
+`supabase=saved`, `supabase=skipped: <reason>` or `supabase=failed: <reason>`.
 
 [website/planer-enquiry.js](website/planer-enquiry.js) is a single file with no
 imports. It maps the website's fields, normalizes the phone, picks Website or
@@ -365,9 +373,9 @@ JSON file is a complete record for rebuilding data in Supabase with SQL.
 ## Test the website module
 
 Run `node --test` in this repo for dependency-free tests. They cover field
-mapping, unknown businesses, missing phones, the honeypot, Google Ads,
-duplicates, hidden database errors, and that the module's phone rule and area
-fees match the app.
+mapping, unknown businesses, missing contacts, email-only enquiries, the
+honeypot, Google Ads, duplicates, hidden database errors, and that the module's
+phone and email rules and area fees match the app.
 
 In a **test** Supabase project, run [enquiry_test.sql](supabase/tests/enquiry_test.sql)
 in the SQL Editor after both migrations. It checks real inserts, role

@@ -1,6 +1,6 @@
 import { businesses, areaFee } from './businesses.js';
 import { today, addDays } from './lib/dates.js';
-import { normalizePhone } from './lib/phone.js';
+import { checkContact, normalizePhone } from './lib/phone.js';
 import { slotsFor, moved } from './lib/slots.js';
 
 const timestamp = () => new Date().toISOString();
@@ -11,18 +11,17 @@ function record(business_id, values) {
 }
 
 function putCustomer(store, values) {
-  const phone = normalizePhone(values.phone);
-  if (!phone || !values.name.trim()) throw new Error('Bitte Namen und gültige Telefonnummer eingeben.');
+  const { phone, email } = checkContact(values);
   const previous = store.customers.find(c => c.id === values.id);
   if (values.id && !previous) throw new Error('Kunde nicht gefunden.');
-  if (store.customers.some(c => c.phone === phone && c !== previous)) {
+  if (phone && store.customers.some(c => c.phone === phone && c !== previous)) {
     throw new Error('Diese Telefonnummer ist bereits vergeben. Bitte vorhandenen Kunden auswählen.');
   }
   const customer = previous || record(store.business_id, {
     email: '', street: '', zip: '', city: '', area: '', notes: '', language: 'de'
   });
   const { business_id, id, created_at } = customer;
-  Object.assign(customer, values, { business_id, id, created_at, name: values.name.trim(), phone });
+  Object.assign(customer, values, { business_id, id, created_at, name: values.name.trim(), phone, email });
   if (!previous) store.customers.push(customer);
   return customer;
 }

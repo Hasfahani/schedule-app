@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { saveEnquiry, toEnquiry, areaFees, normalizePhone as websitePhone } from '../website/planer-enquiry.js';
-import { normalizePhone } from '../js/lib/phone.js';
+import { saveEnquiry, toEnquiry, areaFees, normalizePhone as websitePhone, normalizeEmail as websiteEmail } from '../website/planer-enquiry.js';
+import { normalizePhone, normalizeEmail } from '../js/lib/phone.js';
 import { businesses } from '../js/businesses.js';
 
 // Exercise the website module with a mocked Supabase. The SQL test checks the RPC itself.
@@ -62,14 +62,15 @@ test('the Fixwerk website field names map, and the page address is kept as page_
   assert.equal(sb.p_raw.page_url, 'https://a.invalid/x');
 });
 
-test('unknown business, missing phone, honeypot and missing config never reach storage', async t => {
+test('unknown business, missing contact, honeypot and missing config never reach storage', async t => {
   const calls = mockDatabase(t);
   for (const [fields, business, error] of [
     [valid, 'unknown', 'Unknown business_id'],
     [valid, '__proto__', 'Unknown business_id'],
-    [{ name: 'Nur Mail', email: 'a@example.invalid' }, 'fixwerk', 'Valid phone required'],
-    [{ ...valid, phone: '   ' }, 'fixwerk', 'Valid phone required'],
-    [{ ...valid, phone: 'abc' }, 'fixwerk', 'Valid phone required'],
+    [{ name: 'Niemand' }, 'fixwerk', 'Valid phone or email required'],
+    [{ ...valid, phone: '   ' }, 'fixwerk', 'Valid phone or email required'],
+    [{ ...valid, phone: 'abc' }, 'fixwerk', 'Valid phone or email required'],
+    [{ ...valid, phone: '', email: 'kein-at-zeichen' }, 'fixwerk', 'Valid phone or email required'],
     [{ ...valid, extra: 'a'.repeat(65536) }, 'fixwerk', 'Payload too large']
   ]) {
     assert.deepEqual(await saveEnquiry(env, fields, business), { ok: false, error });
@@ -80,6 +81,23 @@ test('unknown business, missing phone, honeypot and missing config never reach s
   assert.deepEqual(await saveEnquiry({ ...env, SUPABASE_URL: 'http://test.invalid' }, valid),
     { ok: false, error: 'Service unavailable' });
   assert.equal(calls.length, 0);
+});
+
+test('an email alone is enough: no phone is sent and the original fields are kept', async t => {
+  const calls = mockDatabase(t);
+  const fields = { name: 'Nur Mail', email: ' a@example.invalid ', message: 'Bitte zurückschreiben', phone: '' };
+  assert.deepEqual(await saveEnquiry(env, fields), { ok: true });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].args.p_customer.phone, null);
+  assert.equal(calls[0].args.p_customer.email, 'a@example.invalid');
+  assert.equal(calls[0].args.p_job.problem, 'Bitte zurückschreiben');
+  assert.deepEqual(calls[0].args.p_raw, fields);
+  // A broken phone with a valid email still saves; the typed phone stays in p_raw.
+  const typo = toEnquiry({ name: 'Tippfehler', phone: 'abc', email: 'b@example.invalid' });
+  assert.equal(typo.p_customer.phone, null);
+  assert.equal(typo.p_raw.phone, 'abc');
+  // An invalid email next to a valid phone is not stored as the customer's email.
+  assert.equal(toEnquiry({ ...valid, email: 'kaputt' }).p_customer.email, '');
 });
 
 test('a click id or Google CPC selects Google Ads, otherwise Website', () => {
@@ -134,6 +152,10 @@ test('the website module stays in sync with the app and has no imports', async (
   for (const input of ['0176 1234567', '+49 (0)30 123456', '0049 221 9876543', '491761234567',
     '+43 1 234567', '12', 'abc', '', '0176-123/45.67', '+490301234567']) {
     assert.equal(websitePhone(input), normalizePhone(input), input);
+  }
+  for (const input of ['a@example.invalid', ' A.B+c@sub.example.de ', 'kein-at', 'a@b', 'a @b.de', '',
+    'x@' + 'y'.repeat(250) + '.de', undefined]) {
+    assert.equal(websiteEmail(input), normalizeEmail(input), String(input));
   }
   const source = await readFile(new URL('../website/planer-enquiry.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /^\s*import\s/m);

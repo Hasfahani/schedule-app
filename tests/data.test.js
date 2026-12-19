@@ -28,6 +28,18 @@ test('Fixwerk is the default, with separate storage, exports, IDs and resets', a
   assert.deepEqual(await other.exportAll(), before);
 });
 
+test('Email-only customers save without a phone and never block each other', async () => {
+  const { data } = setup();
+  const a = await data.saveCustomer({ name: 'Nur Mail', phone: '', email: 'a@example.invalid' });
+  const b = await data.saveCustomer({ name: 'Auch Mail', phone: '', email: 'b@example.invalid' });
+  assert.equal(a.phone, null);
+  assert.notEqual(a.id, b.id);
+  await assert.rejects(() => data.saveCustomer({ name: 'Leer', phone: '', email: '' }), /Telefonnummer oder E-Mail/);
+  const later = await data.saveCustomer({ ...a, phone: '0176 7654321' });
+  assert.equal(later.phone, '+491767654321');
+  assert.equal(later.id, a.id);
+});
+
 test('Moving date, start or end clears reminders, unrelated edits keep them', async () => {
   const { data } = setup();
   const { id } = (await data.listJobs()).find(j => j.status === 'geplant');

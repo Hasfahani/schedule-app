@@ -1,4 +1,4 @@
--- Run in a test database after both migrations. All test rows roll back.
+-- Run in a test database after all migrations. All test rows roll back.
 begin;
 do $$
 declare
@@ -42,6 +42,37 @@ begin
         and email = 'a@example.invalid' and language = 'en') then
     raise exception 'Expected a second job attached to the original customer';
   end if;
+
+  -- Email only (003): saved, deduplicated by email, and a later phone joins that customer.
+  result := public.receive_enquiry(biz || '-mail', '{"name":"Nur Mail","phone":null,"email":"Mail@Example.invalid",
+    "street":"","zip":"","city":"","area":"","language":null}', job, raw);
+  select id into strict cid from public.customers where business_id = biz || '-mail' and phone is null;
+  if result <> '{"ok":true}' or not exists (
+    select 1 from public.jobs where customer_id = cid and enquiry_email = 'mail@example.invalid' and status = 'neu'
+  ) then raise exception 'Email-only enquiry missing'; end if;
+
+  result := public.receive_enquiry(biz || '-mail', '{"name":"","email":" mail@example.invalid "}', job, raw);
+  if result <> '{"ok":true,"duplicate":true}' then raise exception 'Email duplicate not detected'; end if;
+
+  update public.jobs set created_at = now() - interval '10 minutes' where business_id = biz || '-mail';
+  result := public.receive_enquiry(biz || '-mail',
+    '{"name":"Mit Telefon","phone":"+491709999999","email":"mail@example.invalid"}', job, raw);
+  if result <> '{"ok":true}' or (select count(*) from public.customers where business_id = biz || '-mail') <> 1
+      or not exists (select 1 from public.customers where id = cid and phone = '+491709999999' and name = 'Mit Telefon')
+      or (select count(*) from public.jobs where customer_id = cid) <> 2 then
+    raise exception 'A later phone must join the email-only customer';
+  end if;
+
+  begin
+    perform public.receive_enquiry(biz, '{"name":"Niemand"}', job, raw);
+    raise exception 'Enquiry without phone or email accepted';
+  exception when sqlstate '22023' then null;
+  end;
+  begin
+    insert into public.customers (business_id, name, phone, email) values (biz, 'Leer', null, '');
+    raise exception 'Customer without phone or email accepted';
+  exception when check_violation then null;
+  end;
 end;
 $$;
 rollback;

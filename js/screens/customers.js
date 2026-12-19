@@ -7,7 +7,7 @@ import { normalizePhone, waLink } from '../lib/phone.js';
 const date = job => job.appointment_date || today(new Date(job.created_at));
 
 export function customers(ctx) {
-  const search = h('input', { type: 'search', placeholder: 'Name, Telefon oder Straße', 'aria-label': 'Kunden suchen', value: ctx.query });
+  const search = h('input', { type: 'search', placeholder: 'Name, Telefon, E-Mail oder Straße', 'aria-label': 'Kunden suchen', value: ctx.query });
   const list = box('list card');
   const latest = new Map();
   for (const j of ctx.jobs) {
@@ -20,10 +20,13 @@ export function customers(ctx) {
     ctx.query = search.value;
     const term = ctx.query.trim().toLowerCase();
     const digits = term.replace(/\D/g, '');
-    const found = ctx.customers.filter(c =>
-      [c.name, c.street, c.phone].some(v => v.toLowerCase().includes(term)) ||
-      (digits && (c.phone.includes(digits) || ('0' + c.phone.slice(3)).includes(digits) ||
-        c.phone === normalizePhone(term)))).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    // Email-only customers have no phone.
+    const found = ctx.customers.filter(c => {
+      const phone = c.phone || '';
+      return [c.name, c.street, phone, c.email].some(v => (v || '').toLowerCase().includes(term)) ||
+        (digits && phone && (phone.includes(digits) || ('0' + phone.slice(3)).includes(digits) ||
+          phone === normalizePhone(term)));
+    }).sort((a, b) => a.name.localeCompare(b.name, 'de'));
     list.replaceChildren(...found.map(c => {
       const job = latest.get(c.id);
       return btn([span('column', h('strong', {}, c.name),
@@ -45,8 +48,8 @@ export function customerPage(ctx, id) {
     btn([icon('prev'), 'Kunden'], () => ctx.go('customers'), 'plain back'),
     h('h1', {}, c.name),
     box('card profile', route(ctx, c, true), call(c, true),
-      link([icon('wa'), 'WhatsApp'], waLink(c.phone), 'plain'),
-      [c.email, c.notes].filter(Boolean).map(value => h('p', {}, value)),
+      c.phone && link([icon('wa'), 'WhatsApp'], waLink(c.phone), 'plain'),
+      [c.phone && c.email, c.notes].filter(Boolean).map(value => h('p', {}, value)),
       span('caption', 'Nachrichten auf ' + (c.language === 'en' ? 'Englisch' : 'Deutsch'))),
     btn([icon('plus'), 'Neuer Auftrag für diesen Kunden'], () => ctx.form({}, c), 'solid'),
     h('h2', {}, 'Aufträge'),

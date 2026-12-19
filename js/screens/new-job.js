@@ -1,5 +1,5 @@
 import { icon } from '../icons.js';
-import { displayPhone, normalizePhone } from '../lib/phone.js';
+import { checkContact, displayPhone, normalizePhone } from '../lib/phone.js';
 import { h, box, btn, span, money } from '../ui.js';
 import { picker } from './picker.js';
 import { areaFee } from '../businesses.js';
@@ -81,7 +81,8 @@ export function jobForm(ctx, job = {}, initial = {}) {
   const more = h('details', { open: Boolean(job.id) }, h('summary', {}, 'Mehr Details'), details);
   form.append(
     field('name', 'Name *', initial.name, { required: true, inputmode: 'text', autocomplete: 'name' }),
-    field('phone', 'Telefon *', displayPhone(initial.phone || ''), { type: 'tel', inputmode: 'tel', required: true, autocomplete: 'tel' }),
+    // A phone or an email (under „Mehr Details“) is enough.
+    field('phone', 'Telefon', displayPhone(initial.phone || ''), { type: 'tel', inputmode: 'tel', autocomplete: 'tel' }),
     match, service.el, hint);
   if (business.brands.length) {
     form.append(chips('brand', 'Marke', [{ items: business.brands }], job.brand, () => {}).el);
@@ -119,7 +120,7 @@ export function jobForm(ctx, job = {}, initial = {}) {
       const values = new FormData(form);
       const pick = keys => Object.fromEntries(keys.map(k => [k, String(values.get(k) || '').trim()]));
       const customer = { id: customerId, ...pick(['name', 'phone', 'area', 'street', 'zip', 'city', 'email', 'language', 'notes']) };
-      if (!customer.name || !normalizePhone(customer.phone)) throw new Error('Bitte Namen und gültige Telefonnummer eingeben.');
+      checkContact(customer);
       const planned = Boolean(job.appointment_date) || schedule.open;
       const date = planned ? appointment.value() : { appointment_date: null, slot_start: null, slot_end: null };
       const fields = pick(['service', 'brand', 'model', 'problem', 'source', 'work_notes']);

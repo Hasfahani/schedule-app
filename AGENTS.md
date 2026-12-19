@@ -15,7 +15,7 @@ Wait for explicit approval before starting the next phase.
    model, and establish these rules and ignore patterns.
 1. Implement both businesses, all screens and flows in demo mode, the installable
    PWA and helper tests. Check both businesses and their data isolation.
-2. Use `supabase/migrations/001_schema.sql` then `002_enquiry.sql`
+2. Use `supabase/migrations/001_schema.sql`, `002_enquiry.sql` then `003_email_enquiry.sql`
    for the SQL schema, login, Supabase adapter, RLS and private photos. Preserve
    the intake RPC, enquiry_phone and its index. Test
    anonymous denial and cross-business isolation in both directions. Give
@@ -105,13 +105,13 @@ Wait for explicit approval before starting the next phase.
   copied unchanged into the website's server. Validate the business ID against
   its `areaFees` before privileged writes. Accept objects, form data, field
   aliases and a honeypot. Trim and bound mapped values, require a normalized
-  phone, and use the service-only receive_enquiry RPC to deduplicate by business
-  and phone for ten minutes, upsert the customer and insert a neu job in one
-  transaction. Keep the original fields in raw_enquiry, including page_url, lang,
+  phone or a valid email, and use the service-only receive_enquiry RPC to
+  deduplicate by business and phone (or email without a phone) for ten minutes,
+  upsert the customer and insert a neu job in one transaction. Keep the original fields in raw_enquiry, including page_url, lang,
   gclid and UTM fields. A gclid, gbraid, wbraid or google/cpc pair means Google
   Ads, otherwise Website. Show the source and landing page in the inbox and
   detail view. Resolve to ok and an error on failure, never throw or expose
-  database details. Tests keep its phone rule and area fees in sync with the app.
+  database details. Tests keep its phone and email rules and area fees in sync with the app.
   The website must still send its email if saving fails.
 - Map name or vorname + nachname, phone/telefon/tel, email, address/adresse/strasse,
   plz/zip, ort/city, bezirk/area, geraet/service, marke/brand,
@@ -129,7 +129,8 @@ Wait for explicit approval before starting the next phase.
   settings icon. Include today's sorted jobs and quick actions, tomorrow's
   reminders marked on tap, open enquiry counts, scheduling and confirmation,
   day/week calendar, customer search and full history.
-- Aim for phone intake under 30 seconds. Require only name and phone. Offer
+- Aim for phone intake under 30 seconds. Require only name and a phone or email.
+  Customers without a phone get email instead of WhatsApp and call actions. Offer
   existing customer matches and prefill, with large service, brand and area
   chips. Support full job edits, work notes, status, camera/gallery, partner
   details when enabled and review requests after completion. Settings include
