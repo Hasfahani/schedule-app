@@ -320,6 +320,10 @@ details[open] > summary::after { transform: rotate(225deg); }
 .slots { display: grid; grid-template-columns: repeat(auto-fit,minmax(104px,1fr)); gap: var(--s2); }
 .slots.exact { grid-template-columns: repeat(4,1fr); }
 .slots button { padding: var(--s2) var(--s1); }
+.own-toggle { width: 100%; }
+.own-time:not([hidden]) { display: grid; gap: var(--s2); }
+.own-time label { min-width: 0; }
+.own-time input { width: 100%; }
 .full:not([aria-pressed=true]), .warning { background: color-mix(in srgb, var(--amber) 10%, var(--paper)); color: var(--amber); }
 .warning { padding: var(--s3); border-radius: var(--button); }
 .photos { display: flex; flex-wrap: wrap; gap: var(--s2); }
