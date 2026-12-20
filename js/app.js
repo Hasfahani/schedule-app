@@ -255,8 +255,14 @@ async function start() {
     }
   }
   setInterval(checkDate, 60000);
+  // A new version took over: load it when the app is opened again, never over open input.
+  let updated = false;
+  if (navigator.serviceWorker?.controller) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => { updated = true; });
+  }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
+    if (updated && !ctx.dirty && !dialog.open) { location.reload(); return; }
     if (!ctx.demo && current === today()) run(() => ctx.refresh());
     else checkDate();
   });

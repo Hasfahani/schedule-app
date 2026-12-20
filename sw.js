@@ -1,5 +1,5 @@
 const prefix = 'schedule-shell-';
-const cacheName = prefix + 'v13';
+const cacheName = prefix + 'v14';
 // The app folder: / at a domain root, /schedule-app/ on GitHub Pages.
 const base = new URL('./', self.location).pathname;
 const shell = [
@@ -16,7 +16,9 @@ self.addEventListener('install', event => {
   // GitHub Pages lets browsers cache files for 10 minutes. Reload them so an
   // update never mixes old and new files.
   const fresh = shell.map(path => new Request(path, { cache: 'reload' }));
-  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(fresh)));
+  // Take over as soon as the new files are stored. Open pages keep the modules
+  // they already loaded, and the app reloads when it is next opened.
+  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(fresh)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
