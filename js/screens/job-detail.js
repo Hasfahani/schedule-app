@@ -1,30 +1,35 @@
-import { h, box, btn, span, money, serviceLine, call, route, gallery, statusPill, whatsapp, landingPage } from '../ui.js';
+import { h, box, btn, span, serviceLine, call, route, gallery, statusPill, whatsapp, landingPage, address } from '../ui.js';
 import { syncNetwork } from '../network.js';
 import { icon } from '../icons.js';
 import { shortDay } from '../lib/dates.js';
 import { slotLabel } from '../lib/slots.js';
 import { message } from '../lib/templates.js';
+import { jobNotes, notesChange } from '../lib/job-form.js';
 import { compressPhoto } from '../lib/photos.js';
 import { picker } from './picker.js';
 
+// What he needs now is big and on top: call, WhatsApp, route, the notes and one or two
+// buttons at the bottom. Everything else waits under „Mehr“.
 export function detail(ctx, job, preview) {
   const c = ctx.customer(job.customer_id);
   const completed = job.status === 'erledigt';
   const scheduled = job.status === 'geplant';
   const fresh = job.status === 'neu';
   const el = box('stack detail');
-  const work = h('textarea', { rows: 2, placeholder: 'Material, ausgeführte Arbeiten …' }, job.work_notes);
+  // One notes text: the enquiry's problem and the technician's notes.
+  const work = h('textarea', { rows: 3, placeholder: 'Problem, Hinweise, ausgeführte Arbeiten …' }, jobNotes(job));
   const noteState = span('caption');
   work.oninput = () => { ctx.dirty = true; noteState.textContent = ''; };
   let pending;
   async function saveNotes() {
     if (pending) await pending;
-    if (work.value === job.work_notes) return;
+    const change = notesChange(job, work.value);
+    if (!Object.keys(change).length) return;
     const value = work.value;
-    pending = ctx.data.saveJob({ id: job.id, work_notes: value });
+    pending = ctx.data.saveJob({ id: job.id, ...change });
     try {
       await pending;
-      job.work_notes = value;
+      Object.assign(job, change);
       if (work.value === value) noteState.textContent = 'Gespeichert ✓';
       await ctx.refresh();
     } finally { pending = null; }
@@ -32,65 +37,53 @@ export function detail(ctx, job, preview) {
   work.onchange = () => ctx.run(saveNotes);
   ctx.beforeClose = saveNotes;
 
-  const when = job.appointment_date && shortDay(job.appointment_date) + ' · ' + slotLabel(job) + ' Uhr';
-  el.append(box('info',
-    box('line', statusPill(job.status), span('caption', [job.source, job.fee == null ? null : money(job.fee)].filter(Boolean).join(' · '))),
-    when && h('h3', {}, when), serviceLine(ctx, job), job.model && span('muted', job.model),
-    job.problem && h('p', {}, job.problem),
-    landingPage(job),
-    job.done_by === 'partner' && span('internal', icon('lock'), 'Partner · nur intern', job.partner_name && ' · ' + job.partner_name)));
-
   const save = changes => ctx.run(async () => {
     if (el.inert) return;
     el.inert = true;
     try {
       if (pending) await pending;
-      const patch = work.value === job.work_notes ? changes : { ...changes, work_notes: work.value };
-      await ctx.changeStatus(job, patch);
+      await ctx.changeStatus(job, { ...notesChange(job, work.value), ...changes });
     } finally { el.inert = false; }
   });
+
+  const when = job.appointment_date && shortDay(job.appointment_date) + ' · ' + slotLabel(job) + ' Uhr';
+  el.append(box('info', box('line', statusPill(job.status)), when && h('h3', { class: 'when' }, when),
+    serviceLine(ctx, job), address(c) && span('location', icon('pin'), address(c)), landingPage(job)));
+  el.append(box('shortcuts', call(c), whatsapp(ctx, job, null, 'WhatsApp'), route(ctx, c)));
+  el.append(h('label', {}, 'Notizen ', noteState, work));
+
   const assignment = picker(ctx, job);
   const book = btn([icon('calendar'), fresh ? 'Termin geben' : 'Termin speichern'], () => ctx.run(() =>
     save({ ...assignment.value(), status: 'geplant' })), 'solid book-save', { 'data-write': true });
   const finish = btn([icon('done'), 'Erledigt'], () => save({ status: 'erledigt' }), 'solid finish', { 'data-write': true });
   const actions = box('footer job-actions');
-  const booking = h('details', {}, h('summary', {}, scheduled ? 'Termin verschieben' : 'Termin festlegen'),
+  const booking = h('details', {}, h('summary', {}, icon('calendar'), scheduled ? 'Termin verschieben' : 'Termin festlegen'),
     assignment.el);
+  const more = h('details', { class: 'more' }, h('summary', {}, 'Mehr'));
   function showActions() {
     if (fresh || booking.open) actions.replaceChildren(book);
     else if (preview) actions.replaceChildren(whatsapp(ctx, job, 'confirmation', 'Termin per WhatsApp bestätigen', 'solid'));
-    else if (completed) actions.replaceChildren(whatsapp(ctx, job, 'review', 'Bewertung anfragen', 'solid'));
-    else if (scheduled) actions.replaceChildren(route(ctx, c), whatsapp(ctx, job, 'onTheWay', 'Unterwegs', 'soft'), finish);
-    else actions.replaceChildren(btn('Termin geben', () => {
-      booking.open = true;
-      booking.scrollIntoView({ block: 'center' });
+    else if (completed) actions.replaceChildren();
+    else if (scheduled) actions.replaceChildren(whatsapp(ctx, job, 'onTheWay', 'Bin unterwegs', 'soft'), finish);
+    else actions.replaceChildren(btn([icon('calendar'), 'Termin geben'], () => {
+      more.open = booking.open = true;
+      booking.scrollIntoView({ block: 'start' });
     }, 'soft'), finish);
+    actions.hidden = !actions.children.length;
     syncNetwork();
   }
   if (fresh) el.append(assignment.el);
-  if (scheduled || completed) {
-    const kind = completed ? 'review' : 'confirmation';
-    const title = preview ? 'Nachrichtenvorschau' : completed ? 'Bewertungstext' : 'Termin bestätigen';
-    el.append(h('details', { open: preview }, h('summary', {}, title),
-      h('p', { class: 'message' }, message(ctx.business, kind, c, job)),
-      scheduled && !preview && whatsapp(ctx, job, kind, 'Termin per WhatsApp bestätigen', 'soft')));
-  }
-  el.append(box('contacts', route(ctx, c, true), box('line', call(c, true), whatsapp(ctx, job, null, 'WhatsApp', 'plain'))));
-  if (!fresh) {
-    booking.ontoggle = showActions;
-    el.append(booking);
-  }
   if (preview) {
-    el.append(box('pair', whatsapp(ctx, job, 'onTheWay', 'Unterwegs', 'soft'), finish));
+    el.append(box('stack', h('h3', {}, 'Nachricht an den Kunden'),
+      h('p', { class: 'message' }, message(ctx.business, 'confirmation', c, job))));
   }
-  el.append(btn([icon('edit'), 'Auftrag bearbeiten'], () => ctx.run(async () => {
-    await saveNotes();
-    ctx.form(job, c);
-  })), h('label', {}, 'Arbeitsnotizen ', noteState, work));
   const photos = box('stack', gallery(ctx, job.id));
+  el.append(photos);
+
   function photoInput(camera) {
     const file = h('input', { type: 'file', hidden: true, accept: 'image/*', capture: camera ? 'environment' : null });
-    const button = btn([icon(camera ? 'camera' : 'photo'), camera ? 'Kamera' : 'Galerie'], () => file.click(), '', { 'data-write': true });
+    const button = btn([icon(camera ? 'camera' : 'photo'), camera ? 'Foto aufnehmen' : 'Foto aus Galerie'],
+      () => file.click(), '', { 'data-write': true });
     file.onchange = () => ctx.run(async () => {
       if (!file.files.length) return;
       let jpeg;
@@ -103,16 +96,22 @@ export function detail(ctx, job, preview) {
     }, button);
     return box('', file, button);
   }
-  el.append(box('photo-section', h('h3', {}, 'Fotos'), photos, box('pair', photoInput(true), photoInput(false))));
-
-  const changes = box('chips');
-  if (!fresh) changes.append(btn('Zurück zu Anfragen', () =>
-    save({ status: 'neu', appointment_date: null, slot_start: null, slot_end: null })));
-  if (job.status !== 'warten_auf_teil') changes.append(btn('Wartet auf Teil', () => save({ status: 'warten_auf_teil' })));
-  if (fresh) changes.append(finish);
-  if (job.status !== 'abgesagt') changes.append(btn('Absagen', () => save({ status: 'abgesagt' })));
-  for (const button of changes.children) button.dataset.write = '';
-  el.append(h('details', {}, h('summary', {}, 'Status ändern'), changes), actions);
+  const change = (symbol, label, changes) => btn([icon(symbol), label], () => save(changes), '', { 'data-write': true });
+  const list = box('more-list',
+    scheduled && !preview && whatsapp(ctx, job, 'confirmation', 'Termin per WhatsApp bestätigen'),
+    !fresh && booking,
+    photoInput(true), photoInput(false),
+    btn([icon('edit'), 'Auftrag bearbeiten'], () => ctx.run(async () => {
+      await saveNotes();
+      ctx.form(job, c);
+    })),
+    fresh && change('done', 'Erledigt', { status: 'erledigt' }),
+    job.status !== 'warten_auf_teil' && change('part', 'Wartet auf Teil', { status: 'warten_auf_teil' }),
+    !fresh && change('inbox', 'Zurück zu Anfragen', { status: 'neu', appointment_date: null, slot_start: null, slot_end: null }),
+    job.status !== 'abgesagt' && change('close', 'Absagen', { status: 'abgesagt' }));
+  more.append(list);
+  booking.ontoggle = showActions;
+  el.append(more, actions);
   showActions();
   return el;
 }

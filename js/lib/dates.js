@@ -12,8 +12,6 @@ export function addDays(day, offset) {
   return today(d);
 }
 
-export const monday = day => addDays(day, -((weekday(day) + 6) % 7));
-
 export function formatDay(day, options = { weekday: 'long', day: 'numeric', month: 'long' }, language = 'de') {
   return new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : 'de-DE', { timeZone, ...options }).format(noon(day));
 }
@@ -21,6 +19,12 @@ export function formatDay(day, options = { weekday: 'long', day: 'numeric', mont
 export function shortDay(day) {
   return formatDay(day, { weekday: 'short', day: 'numeric', month: 'short' })
     .replace('.,', ',').replace(/\.$/, '');
+}
+
+// "Heute", "Morgen", "Gestern", otherwise the weekday, e.g. "Mittwoch".
+export function dayTitle(day, now = today()) {
+  const names = { [now]: 'Heute', [addDays(now, 1)]: 'Morgen', [addDays(now, -1)]: 'Gestern' };
+  return names[day] || formatDay(day, { weekday: 'long' });
 }
 
 export function receivedAt(timestamp, now = new Date()) {

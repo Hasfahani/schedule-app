@@ -13,14 +13,17 @@ const fixwerk = {
   theme: '#a33f1d',
   logo: 'washer',
   language: 'de',
+  serviceLabel: 'Gerät',
+  // words: what customers write for a service, so a pasted WhatsApp message picks it.
   services: [
-    { name: 'Waschmaschine', en: 'Washing machine' },
-    { name: 'Geschirrspüler', en: 'Dishwasher' },
-    { name: 'Backofen', en: 'Oven', hint: electric },
-    { name: 'Herd/Kochfeld', en: 'Cooker/hob', hint: electric },
-    { name: 'Trockner', en: 'Dryer' },
-    { name: 'Dunstabzugshaube', en: 'Extractor hood' },
-    { name: 'Kochfeld mit Abzug', detail: 'BORA/Miele', en: 'Hob with integrated extractor', highValue: true }
+    { name: 'Waschmaschine', en: 'Washing machine', words: ['waschmaschine', 'washing machine', 'washer'] },
+    { name: 'Geschirrspüler', en: 'Dishwasher', words: ['geschirrspüler', 'spülmaschine', 'spüli', 'dishwasher'] },
+    { name: 'Backofen', en: 'Oven', hint: electric, words: ['backofen', 'ofen', 'oven'] },
+    { name: 'Herd/Kochfeld', en: 'Cooker/hob', hint: electric, words: ['herd', 'kochfeld', 'ceranfeld', 'induktion', 'cooker', 'stove', 'hob'] },
+    { name: 'Trockner', en: 'Dryer', words: ['trockner', 'dryer'] },
+    { name: 'Dunstabzugshaube', en: 'Extractor hood', words: ['dunstabzug', 'abzugshaube', 'extractor hood', 'cooker hood'] },
+    { name: 'Kochfeld mit Abzug', detail: 'BORA/Miele', en: 'Hob with integrated extractor', highValue: true,
+      words: ['kochfeld mit abzug', 'kochfeldabzug', 'muldenlüfter', 'bora'] }
   ],
   brands: ['Miele', 'Bosch', 'Siemens', 'AEG', 'Neff', 'Bauknecht', 'BORA', 'Samsung', 'LG', 'Beko', 'Gorenje', 'Sonstige'],
   areas: [
@@ -67,11 +70,12 @@ const plumber = {
   theme: '#0f4c81',
   logo: 'drop',
   language: 'de',
+  serviceLabel: 'Leistung',
   services: [
     { name: 'Rohrbruch', en: 'Burst pipe' },
-    { name: 'Verstopfung', en: 'Blockage' },
-    { name: 'Heizung', en: 'Heating' },
-    { name: 'Warmwasser/Boiler', en: 'Hot water/Boiler' },
+    { name: 'Verstopfung', en: 'Blockage', words: ['verstopf', 'abfluss', 'läuft nicht ab'] },
+    { name: 'Heizung', en: 'Heating', words: ['heizung', 'therme', 'heizkörper'] },
+    { name: 'Warmwasser/Boiler', en: 'Hot water/Boiler', words: ['warmwasser', 'boiler', 'durchlauferhitzer'] },
     { name: 'Bad & Sanitär', en: 'Bathroom & sanitary' },
     { name: 'Wartung', en: 'Maintenance' },
     { name: 'Notdienst', en: 'Emergency' }

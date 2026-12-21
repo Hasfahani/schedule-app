@@ -7,7 +7,6 @@ import { h, box, btn, span, statuses, gallery } from './ui.js';
 import { icon } from './icons.js';
 import { todayScreen } from './screens/today.js';
 import { enquiries } from './screens/enquiries.js';
-import { calendar } from './screens/calendar.js';
 import { customers, customerPage } from './screens/customers.js';
 import { detail } from './screens/job-detail.js';
 import { jobForm } from './screens/new-job.js';
@@ -18,11 +17,9 @@ const main = document.querySelector('main');
 const nav = document.querySelector('nav');
 const dialog = document.querySelector('dialog');
 const notice = document.querySelector('#notice');
-const pages = { today: todayScreen, enquiries, calendar, customers, settings, customer: customerPage };
-const tabs = [
-  ['today', 'today', 'Heute'], ['enquiries', 'inbox', 'Anfragen'],
-  ['calendar', 'calendar', 'Kalender'], ['customers', 'people', 'Kunden']
-];
+const pages = { today: todayScreen, enquiries, customers, settings, customer: customerPage };
+// Two tabs and a big „Neu“. Other days are on Heute, customers behind the magnifier at the top.
+const tabs = [['today', 'today', 'Heute'], ['enquiries', 'inbox', 'Anfragen']];
 let timer;
 function notify(text, undo) {
   clearTimeout(timer);
@@ -109,7 +106,7 @@ window.addEventListener('beforeunload', event => {
 });
 
 const ctx = {
-  run, notify, ask, page: 'today', query: '', calendar: { date: today(), week: false },
+  run, notify, ask, page: 'today', query: '', day: today(),
   customer(id) { return ctx.customers.find(c => c.id === id); },
   showCustomer(id) { ctx.customerId = id; ctx.go('customer'); },
   detail(id, preview = false) {
@@ -194,12 +191,13 @@ function render() {
     field?.setSelectionRange(caret, caret);
   }
   nav.replaceChildren(...tabs.map(([page, symbol, label]) => {
-    const active = page === ctx.page || (page === 'customers' && ctx.page === 'customer');
     const badge = page === 'enquiries' && ctx.newCount > 0 && span('badge', ctx.newCount);
-    return btn([span('symbol', icon(symbol), badge), label], () => ctx.go(page), 'tab', {
-      'aria-current': active ? 'page' : null
-    });
-  }), btn([icon('plus'), span('add-text', 'Neuer Auftrag')], () => ctx.form(), 'solid add', { 'aria-label': 'Neuer Auftrag' }));
+    return btn([span('symbol', icon(symbol), badge), label], () => {
+      // „Heute“ always opens today, also after browsing other days.
+      if (page === 'today') ctx.day = today();
+      ctx.go(page);
+    }, 'tab', { 'aria-current': page === ctx.page ? 'page' : null });
+  }), btn([icon('plus'), 'Neu'], () => ctx.form(), 'solid add', { 'aria-label': 'Neue Anfrage' }));
   syncNetwork();
 }
 
@@ -229,6 +227,7 @@ async function start() {
     box('identity', h('strong', {}, b.flags.compact ? b.name : b.shortName),
       span('subtitle', b.flags.compact ? 'Terminplaner' : b.name.slice(b.shortName.length).trim())),
     ctx.demo && span('demo', 'Demo'),
+    btn(icon('search'), () => ctx.go('customers'), 'plain gear', { 'aria-label': 'Kunden suchen' }),
     btn(icon('settings'), () => ctx.go('settings'), 'plain gear', { 'aria-label': 'Einstellungen' })));
   await ctx.refresh();
   if (client) {
@@ -245,7 +244,7 @@ async function start() {
   let minute = berlinTime();
   function checkDate() {
     if (current !== today()) {
-      if (ctx.calendar.date === current) ctx.calendar.date = today();
+      if (ctx.day === current) ctx.day = today();
       current = today();
       run(() => ctx.refresh());
     } else if (minute !== berlinTime() && ['today', 'enquiries'].includes(ctx.page) && !dialog.open) {

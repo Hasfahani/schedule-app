@@ -2,6 +2,9 @@ import { icon } from './icons.js';
 import { waLink, mailLink, displayPhone } from './lib/phone.js';
 import { message } from './lib/templates.js';
 import { slotLabel, byTime } from './lib/slots.js';
+import { address } from './lib/job-form.js';
+
+export { address };
 
 export const statuses = {
   neu: 'Neu', geplant: 'Geplant', warten_auf_teil: 'Wartet auf Teil',
@@ -26,9 +29,7 @@ export const btn = (label, onclick, cls = '', attrs = {}) =>
   h('button', { type: 'button', class: cls, onclick, ...attrs }, label);
 export const link = (label, href, cls = '', onclick) =>
   h('a', { class: cls, href, target: '_blank', rel: 'noopener noreferrer', onclick }, label);
-export const money = n => n == null ? '–' : n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 export const empty = text => h('p', { class: 'empty' }, text);
-export const address = c => [c.street, [c.zip, c.city].filter(Boolean).join(' '), c.area !== c.city && c.area].filter(Boolean).join(', ');
 export const jobsOn = (jobs, date) => jobs.filter(j => j.appointment_date === date &&
   !['neu', 'abgesagt'].includes(j.status)).sort(byTime);
 
@@ -101,9 +102,9 @@ export function timeline(ctx, jobs) {
       const c = ctx.customer(job.customer_id);
       return btn([
         span('line', h('strong', {}, c.name), icon('next')),
-        c.area && span('location', icon('pin'), c.area),
+        address(c) && span('location', icon('pin'), address(c)),
         serviceLine(ctx, job),
-        span('line', statusPill(job.status), job.fee != null && span('fee', money(job.fee)))
+        span('line', statusPill(job.status))
       ], () => ctx.detail(job.id), 'visit card');
       })))));
 }

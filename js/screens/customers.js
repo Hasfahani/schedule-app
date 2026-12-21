@@ -3,6 +3,7 @@ import { icon } from '../icons.js';
 import { shortDay, today, formatDay } from '../lib/dates.js';
 import { slotLabel } from '../lib/slots.js';
 import { normalizePhone, waLink } from '../lib/phone.js';
+import { jobNotes } from '../lib/job-form.js';
 
 const date = job => job.appointment_date || today(new Date(job.created_at));
 
@@ -49,14 +50,12 @@ export function customerPage(ctx, id) {
     h('h1', {}, c.name),
     box('card profile', route(ctx, c, true), call(c, true),
       c.phone && link([icon('wa'), 'WhatsApp'], waLink(c.phone), 'plain'),
-      [c.phone && c.email, c.notes].filter(Boolean).map(value => h('p', {}, value)),
-      span('caption', 'Nachrichten auf ' + (c.language === 'en' ? 'Englisch' : 'Deutsch'))),
+      [c.phone && c.email, c.notes].filter(Boolean).map(value => h('p', {}, value))),
     btn([icon('plus'), 'Neuer Auftrag für diesen Kunden'], () => ctx.form({}, c), 'solid'),
     h('h2', {}, 'Aufträge'),
     box('history', jobs.map(j => box('history-row',
       btn([span('line', shortDay(date(j)) + ' ' + formatDay(date(j), { year: 'numeric' }), statusPill(j.status)),
-        j.slot_start && span('muted', slotLabel(j) + ' Uhr'), serviceLine(ctx, j), j.model,
-        j.problem && span('', j.problem),
-        j.work_notes && span('muted', 'Arbeiten · ' + j.work_notes)], () => ctx.detail(j.id), 'plain column'),
+        j.slot_start && span('muted', slotLabel(j) + ' Uhr'), serviceLine(ctx, j),
+        jobNotes(j) && span('problem', jobNotes(j))], () => ctx.detail(j.id), 'plain column'),
       gallery(ctx, j.id)))));
 }

@@ -1,7 +1,8 @@
-import { h, box, btn, span, jobsOn, empty, whatsapp, serviceLine, money, timeline, call, route } from '../ui.js';
+import { h, box, btn, span, jobsOn, empty, whatsapp, serviceLine, timeline, call, route, address } from '../ui.js';
 import { icon } from '../icons.js';
-import { addDays, shortDay, today, berlinTime } from '../lib/dates.js';
-import { slotLabel } from '../lib/slots.js';
+import { addDays, shortDay, today, berlinTime, dayTitle } from '../lib/dates.js';
+import { slotLabel, slotsFor } from '../lib/slots.js';
+import { jobNotes } from '../lib/job-form.js';
 
 function reminder(ctx, job) {
   const name = ctx.customer(job.customer_id).name;
@@ -24,17 +25,39 @@ function nextCard(ctx, job) {
       span('banner', span('column', span('inline', icon('clock'), 'Nächster Termin'),
         span('window', slotLabel(job), span('unit', ' Uhr')))),
       span('description',
-        span('line', h('strong', {}, c.name), job.fee != null && span('fee', money(job.fee))),
-        span('location', icon('pin'), c.area || c.city || c.street || 'Adresse fehlt'),
-        serviceLine(ctx, job), job.problem && span('problem', job.problem))
+        h('strong', {}, c.name),
+        span('location', icon('pin'), address(c) || 'Adresse fehlt'),
+        serviceLine(ctx, job), jobNotes(job) && span('problem', jobNotes(job)))
     ], () => ctx.detail(job.id), 'overview plain'),
-    box('shortcuts', route(ctx, c), call(c), whatsapp(ctx, job, null, 'WhatsApp')),
+    box('shortcuts', call(c), whatsapp(ctx, job, null, 'WhatsApp'), route(ctx, c)),
     box('pair', whatsapp(ctx, job, 'onTheWay', 'Bin unterwegs', 'solid'),
       btn([icon('done'), 'Erledigt'], () => ctx.changeStatus(job, { status: 'erledigt' }), 'soft', { 'data-write': true })));
 }
 
+// ‹ Heute › with the date below. Tapping the date opens the phone's date picker.
+function dayNav(ctx, day) {
+  const show = next => { if (next) { ctx.day = next; ctx.go('today'); } };
+  const input = h('input', { type: 'date', value: day, 'aria-label': 'Tag wählen' });
+  input.onchange = () => show(input.value);
+  return box('day-nav',
+    btn(icon('prev'), () => show(addDays(day, -1)), 'step', { 'aria-label': 'Vorheriger Tag' }),
+    h('label', { class: 'day-pick' }, h('h1', {}, dayTitle(day)), span('date', shortDay(day), icon('calendar')), input),
+    btn(icon('next'), () => show(addDays(day, 1)), 'step', { 'aria-label': 'Nächster Tag' }));
+}
+
+function otherDay(ctx, day) {
+  const jobs = jobsOn(ctx.jobs, day);
+  return box('home single',
+    box('heading', dayNav(ctx, day), btn([icon('today'), 'Zurück zu heute'], () => { ctx.day = today(); ctx.go('today'); }, 'soft')),
+    box('agenda', jobs.length
+      ? [h('h2', {}, jobs.length + (jobs.length === 1 ? ' Termin' : ' Termine')), timeline(ctx, jobs)]
+      : box('card free', icon('today'), h('h2', {}, slotsFor(ctx.business, day).length ? 'Keine Termine' : 'Geschlossen'),
+        empty('Neue Termine vergeben Sie unter „Anfragen“.'))));
+}
+
 export function todayScreen(ctx) {
   const day = today();
+  if (ctx.day && ctx.day !== day) return otherDay(ctx, ctx.day);
   const jobs = jobsOn(ctx.jobs, day);
   const tomorrow = jobsOn(ctx.jobs, addDays(day, 1)).filter(j => j.status === 'geplant');
   const planned = jobs.filter(j => j.status === 'geplant');
@@ -43,8 +66,7 @@ export function todayScreen(ctx) {
   const rest = jobs.filter(j => j !== next);
   const open = jobs.filter(j => j.status !== 'erledigt').length;
   return box('home',
-    box('heading',
-      box('line', h('h1', {}, 'Heute'), span('date', shortDay(day))),
+    box('heading', dayNav(ctx, day),
       btn([span('', jobs.length + (jobs.length === 1 ? ' Termin' : ' Termine') + ' · ' + open + ' offen ·'),
         span('inline', ctx.newCount + (ctx.newCount === 1 ? ' Anfrage' : ' Anfragen'), icon('next'))],
       () => ctx.go('enquiries'), 'plain day-summary')),

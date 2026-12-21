@@ -1,5 +1,5 @@
 const prefix = 'schedule-shell-';
-const cacheName = prefix + 'v18';
+const cacheName = prefix + 'v19';
 // The app folder: / at a domain root, /schedule-app/ on GitHub Pages.
 const base = new URL('./', self.location).pathname;
 const shell = [
@@ -7,8 +7,8 @@ const shell = [
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/visit.svg',
   'js/app.js', 'js/ui.js', 'js/icons.js', 'js/install.js', 'js/config.js',
   'js/examples.js', 'js/businesses.js', 'js/data.js', 'js/data-local.js', 'js/data-supabase.js', 'js/auth.js', 'js/network.js',
-  ...['dates', 'slots', 'phone', 'photos', 'templates', 'export'].map(name => 'js/lib/' + name + '.js'),
-  ...['today', 'enquiries', 'calendar', 'customers', 'settings', 'job-detail', 'new-job', 'picker']
+  ...['dates', 'slots', 'phone', 'photos', 'templates', 'export', 'job-form', 'whatsapp'].map(name => 'js/lib/' + name + '.js'),
+  ...['today', 'enquiries', 'customers', 'settings', 'job-detail', 'new-job', 'picker']
     .map(name => 'js/screens/' + name + '.js')
 ].map(path => base + path);
 

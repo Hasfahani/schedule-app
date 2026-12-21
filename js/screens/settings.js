@@ -30,30 +30,30 @@ export function settings(ctx) {
   const item = (title, action) => btn([title, icon('download')], action, 'plain');
   const topic = ([title, text]) => h('details', {}, h('summary', {}, title), h('p', {}, text));
   const help = [
-    ['Neue Anfrage aufnehmen', 'Unten auf „+“ tippen. Pflicht sind nur der Name und eine Telefonnummer oder E-Mail ' +
-      '(unter „Mehr Details“). Ist die Nummer schon bekannt, ' +
-      'schlägt die App den Kunden vor und übernimmt seine Daten. Gerät, Marke und Gebiet antippen. ' +
-      'Die Anfahrtsgebühr wird aus dem Gebiet eingetragen und lässt sich ändern.'],
+    ['WhatsApp-Anfrage aufnehmen', 'In WhatsApp die Nachricht des Kunden lange drücken und „Kopieren“ wählen. ' +
+      'In der App unten auf „Neu“ und dann „Aus WhatsApp einfügen“ tippen. Die App trägt Name, Nummer, Adresse, ' +
+      'Gerät und Nachricht selbst ein. Bitte kurz prüfen und „Speichern“ tippen.'],
+    ['Neue Anfrage aufnehmen', 'Unten auf „Neu“ tippen. Pflicht sind nur Name und Telefonnummer. Ist die Nummer ' +
+      'schon bekannt, schlägt die App den Kunden vor und übernimmt seine Daten. Adresse, Gerät und Notizen ' +
+      'nach Bedarf ergänzen. Mit Tag und Zeitfenster wird es gleich ein Termin, sonst eine Anfrage.'],
     ['Termin geben', 'Unter „Anfragen“ bei der Anfrage „Termin geben“ tippen, dann Tag und Zeitfenster wählen. ' +
       'In jedes Zeitfenster passen beliebig viele Kunden. Auf dem Knopf steht, wie viele schon drin sind, ' +
       'und darunter, wer. Passt kein Zeitfenster, „Eigene Uhrzeit eingeben“ tippen und Von und Bis wählen. ' +
       'Schon genutzte eigene Zeiten erscheinen als eigene Knöpfe, der nächste Kunde kommt mit einem Tipp dazu.'],
     ['Termin bestätigen', 'Nach dem Speichern „Termin per WhatsApp bestätigen“ tippen. WhatsApp öffnet sich mit ' +
-      'fertigem Text, nur noch senden. Ohne Telefonnummer öffnet sich stattdessen eine E-Mail. ' +
-      'Die Sprache stellen Sie beim Kunden unter „Nachrichtensprache“ ein.'],
-    ['Der Arbeitstag', '„Heute“ zeigt alle Termine nach Uhrzeit. Mit „Anrufen“, „Route“ und „Bin unterwegs“ ' +
-      'erreichen Sie den Kunden schnell. Unter „Erinnerungen für morgen“ mit „Erinnern“ die Kunden von morgen benachrichtigen.'],
-    ['Auftrag abschließen', '„Erledigt“ tippen. Danach mit „Bewertung anfragen“ den Bewertungslink per WhatsApp senden. ' +
-      'Unter „Status ändern“ gibt es auch „Wartet auf Teil“ und „Absagen“. Arbeitsnotizen stehen direkt im Auftrag.'],
-    ['Kunden finden', 'Unter „Kunden“ nach Name, Telefon oder Straße suchen. Dort steht der ganze Verlauf. ' +
-      '„Neuer Auftrag für diesen Kunden“ legt sofort einen neuen Auftrag an.'],
-    ctx.business.flags.partnerJobs && ['Aufträge für Partner', 'Im Auftrag über „Auftrag bearbeiten“ bei „Ausgeführt von“ ' +
-      '„Partner“ wählen und den Namen eintragen. Das bleibt intern und steht nie in Nachrichten an Kunden.'],
+      'fertigem Text, nur noch senden. Ohne Telefonnummer öffnet sich stattdessen eine E-Mail.'],
+    ['Der Arbeitstag', '„Heute“ zeigt alle Termine nach Uhrzeit. Mit den Pfeilen oben oder einem Tipp auf das Datum ' +
+      'sehen Sie andere Tage. Im Auftrag stehen „Anrufen“, „WhatsApp“ und „Route“ ganz oben. Unter ' +
+      '„Erinnerungen für morgen“ mit „Erinnern“ die Kunden von morgen benachrichtigen.'],
+    ['Auftrag abschließen', '„Erledigt“ tippen. Unter „Mehr“ gibt es Fotos, „Auftrag bearbeiten“, „Termin verschieben“, ' +
+      '„Wartet auf Teil“ und „Absagen“. Notizen zum Problem und zu den Arbeiten stehen direkt im Auftrag.'],
+    ['Kunden finden', 'Oben auf die Lupe tippen und nach Name, Telefon oder Straße suchen. Dort steht der ganze ' +
+      'Verlauf. „Neuer Auftrag für diesen Kunden“ legt sofort einen neuen Auftrag an.'],
     ['Daten sichern', 'Einmal im Monat unten „Alle Daten als JSON“ exportieren und die Datei sicher aufbewahren.']
-  ].filter(Boolean);
+  ];
   return box('stack narrow settings', h('h1', {}, 'Einstellungen'),
     box('card profile', h('h3', {}, ctx.business.name), h('p', { class: 'muted' }, (ctx.demo ? 'Demo' : 'Live') + ' · Version ' + version),
-      ctx.demo && h('p', {}, 'Die Beispieldaten bleiben in diesem Browser. Bewertungslinks und markierte Kontaktdaten sind Platzhalter.')),
+      ctx.demo && h('p', {}, 'Die Beispieldaten bleiben in diesem Browser. Markierte Kontaktdaten sind Platzhalter.')),
     h('h2', {}, 'So funktioniert’s'),
     box('card list', ...help.map(topic)),
     h('h2', {}, 'Daten exportieren'),

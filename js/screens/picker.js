@@ -162,6 +162,8 @@ export function picker(ctx, job = {}) {
   }
   return {
     el: calendar,
+    // Whether a time was picked. Without one a new job stays an enquiry.
+    chosen: () => own ? Boolean(from.value) : selected != null,
     value() {
       if (own) {
         const slot = customSlot(business, date, from.value.slice(0, 5), until.value.slice(0, 5));
