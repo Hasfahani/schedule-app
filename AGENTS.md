@@ -72,8 +72,9 @@ Wait for explicit approval before starting the next phase.
   Schönefeld, Königs Wusterhausen, Hennigsdorf, Oranienburg and Sonstiges Umland.
   Prefill fees from area and allow per-job overrides.
 - Hours are Mon–Sat 08:00–20:00, Sunday closed, with no holiday blocking.
-  Default to two-hour slots with two jobs each. Support configurable exact times.
-  Warn on full slots and still allow booking.
+  Offer the windows 10–12, 11–14, 12–15, 14–16, 15–18, 16–18 and 17–19 with no
+  job limit per window, plus own times. Support configurable exact times.
+  Where a business has a limit, warn on full slots and still allow booking.
 - Sources are Website, Telefon, WhatsApp, Google, Google Ads, Stammkunde, Empfehlung and
   Sonstiges.
 

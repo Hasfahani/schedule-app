@@ -1,7 +1,7 @@
 import { icon } from './icons.js';
 import { waLink, mailLink, displayPhone } from './lib/phone.js';
 import { message } from './lib/templates.js';
-import { slotLabel } from './lib/slots.js';
+import { slotLabel, byTime } from './lib/slots.js';
 
 export const statuses = {
   neu: 'Neu', geplant: 'Geplant', warten_auf_teil: 'Wartet auf Teil',
@@ -30,7 +30,7 @@ export const money = n => n == null ? '–' : n.toLocaleString('de-DE', { style:
 export const empty = text => h('p', { class: 'empty' }, text);
 export const address = c => [c.street, [c.zip, c.city].filter(Boolean).join(' '), c.area !== c.city && c.area].filter(Boolean).join(', ');
 export const jobsOn = (jobs, date) => jobs.filter(j => j.appointment_date === date &&
-  !['neu', 'abgesagt'].includes(j.status)).sort((a, b) => a.slot_start.localeCompare(b.slot_start));
+  !['neu', 'abgesagt'].includes(j.status)).sort(byTime);
 
 // WhatsApp when the customer has a phone, otherwise the same text by email.
 export function whatsapp(ctx, job, kind, label, cls, onclick) {
@@ -95,7 +95,9 @@ export function timeline(ctx, jobs) {
     slots.get(time).push(job);
   }
   return box('timeline', [...slots].map(([time, group]) =>
-    box('period', span('time', time), box('visits', group.map(job => {
+    // Several jobs in one time show under it one after another, e.g. "15:00–18:00 · 3 Aufträge".
+    box('period', span('time', time, group.length > 1 && span('caption', group.length + ' Aufträge')),
+      box('visits', group.map(job => {
       const c = ctx.customer(job.customer_id);
       return btn([
         span('line', h('strong', {}, c.name), icon('next')),
@@ -103,7 +105,7 @@ export function timeline(ctx, jobs) {
         serviceLine(ctx, job),
         span('line', statusPill(job.status), job.fee != null && span('fee', money(job.fee)))
       ], () => ctx.detail(job.id), 'visit card');
-    })))));
+      })))));
 }
 
 export function gallery(ctx, id) {

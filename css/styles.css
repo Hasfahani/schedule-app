@@ -183,6 +183,7 @@ main { flex: 1; overflow-y: auto; padding: var(--s4) var(--right) var(--s8) var(
 .timeline, .visits { display: grid; gap: var(--s3); }
 .period { display: grid; grid-template-columns: 100px 1fr; gap: var(--s4); position: relative; }
 .time { align-self: start; font-weight: var(--bold); padding-top: var(--s3); white-space: nowrap; }
+.time .caption { display: block; }
 .period::before, .history-row::before {
   content: ''; position: absolute; width: 2px; left: 103px; top: var(--section);
   bottom: calc(-1 * var(--s8)); background: var(--line);
@@ -324,6 +325,10 @@ details[open] > summary::after { transform: rotate(225deg); }
 .own-time:not([hidden]) { display: grid; gap: var(--s2); }
 .own-time label { min-width: 0; }
 .own-time input { width: 100%; }
+.own-windows { grid-template-columns: repeat(auto-fill,minmax(104px,1fr)); }
+.own-windows[hidden] { display: none; }
+.booked ol { margin: var(--s1) 0 0; padding-left: var(--s6); }
+.booked li { overflow-wrap: anywhere; }
 .full:not([aria-pressed=true]), .warning { background: color-mix(in srgb, var(--amber) 10%, var(--paper)); color: var(--amber); }
 .warning { padding: var(--s3); border-radius: var(--button); }
 .photos { display: flex; flex-wrap: wrap; gap: var(--s2); }

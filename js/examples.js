@@ -30,15 +30,15 @@ export const fixwerkExamples = [
   { name: 'Emine Yıldız', street: 'Hermannstraße 23', area: 'Neukölln', source: 'Telefon',
     service: 'Backofen', brand: 'Neff', problem: 'Umluft bleibt kalt.' },
   { name: 'Anna Becker', street: 'Linienstraße 82', area: 'Mitte', source: 'Website',
-    service: 'Waschmaschine', brand: 'Bosch', problem: 'Pumpt nicht ab, Fehler E18 im Display.', day: 0, start: '08:00' },
+    service: 'Waschmaschine', brand: 'Bosch', problem: 'Pumpt nicht ab, Fehler E18 im Display.', day: 0, start: '15:00' },
   { name: 'Markus Weber', street: 'Gregor-Mendel-Straße 17', area: 'Potsdam', source: 'Telefon',
     service: 'Kochfeld mit Abzug', brand: 'BORA', problem: 'Lüfter läuft laut und zieht kaum noch Luft.', day: 0, start: '10:00' },
   { name: 'Sofia Nguyen', street: 'Grunewaldstraße 41', area: 'Tempelhof-Schöneberg', source: 'Google',
     service: 'Geschirrspüler', brand: 'Siemens', problem: 'Wasser tritt an der Tür aus.', day: 0, start: '14:00' },
   { name: 'Tobias Hoffmann', street: 'Danziger Straße 13', area: 'Pankow', source: 'Stammkunde',
-    service: 'Backofen', brand: 'AEG', problem: 'Temperatur schwankt stark.', day: 0, start: '16:00' },
+    service: 'Backofen', brand: 'AEG', problem: 'Temperatur schwankt stark.', day: 0, start: '15:00' },
   { name: 'Julia Schneider', street: 'Kantstraße 18', area: 'Charlottenburg-Wilmersdorf', source: 'Telefon',
-    service: 'Trockner', brand: 'Miele', problem: 'Wäsche bleibt feucht.', day: 1, start: '08:00' },
+    service: 'Trockner', brand: 'Miele', problem: 'Wäsche bleibt feucht.', day: 1, start: '10:00' },
   { name: 'Daniel Martin', street: 'Warschauer Straße 67', area: 'Friedrichshain-Kreuzberg', source: 'Website',
     language: 'en', service: 'Herd/Kochfeld', brand: 'Bosch', problem: 'Rechte Kochzone defekt.', day: 1, start: '12:00' }
 ];

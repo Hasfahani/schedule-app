@@ -316,8 +316,9 @@ the data apart, so no SQL change is needed. The example below uses the ID `elekt
 2. In [js/businesses.js](js/businesses.js), copy the whole `const plumber = { … };`
    block, paste it below and rename it `const elektro = { … };`. Edit every field.
    - `hours`: one `['08:00', '17:00']` pair per weekday, `0` is Sunday, `null` is closed.
-   - `slots`: `length` in minutes, `capacity` jobs per slot, `exact: true` for
-     exact start times instead of time windows.
+   - `slots`: `length` in minutes, `capacity` jobs per slot (`null` for no
+     limit), `exact: true` for exact start times instead of time windows, or
+     `windows: [['10:00', '12:00'], …]` for a fixed list of windows that may overlap.
    - `areas`: `fee: null` when the business has no travel fee.
    - `flags.partnerJobs`: `true` only if partners take jobs.
    - `examples: []`, or fictional demo jobs added in [js/examples.js](js/examples.js).

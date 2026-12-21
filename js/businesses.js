@@ -31,7 +31,13 @@ const fixwerk = {
       'Bernau', 'Schönefeld', 'Königs Wusterhausen', 'Hennigsdorf', 'Oranienburg', 'Sonstiges Umland'] }
   ],
   hours: { ...hours('08:00', '20:00'), 0: null },
-  slots: { length: 120, capacity: 2, exact: false },
+  // The technician's own windows. They may overlap, and each takes any number of jobs
+  // (capacity null). length is the default for an own time he types in.
+  slots: {
+    windows: [['10:00', '12:00'], ['11:00', '14:00'], ['12:00', '15:00'], ['14:00', '16:00'],
+      ['15:00', '18:00'], ['16:00', '18:00'], ['17:00', '19:00']],
+    length: 120, capacity: null, exact: false
+  },
   sources: ['Website', 'Telefon', 'WhatsApp', 'Google', 'Google Ads', 'Stammkunde', 'Empfehlung', 'Sonstiges'],
   flags: { partnerJobs: true, compact: false },
   examples: fixwerkExamples,
