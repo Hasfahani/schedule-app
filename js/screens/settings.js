@@ -35,8 +35,9 @@ export function settings(ctx) {
       'schlägt die App den Kunden vor und übernimmt seine Daten. Gerät, Marke und Gebiet antippen. ' +
       'Die Anfahrtsgebühr wird aus dem Gebiet eingetragen und lässt sich ändern.'],
     ['Termin geben', 'Unter „Anfragen“ bei der Anfrage „Termin geben“ tippen, dann Tag und Zeitfenster wählen. ' +
-      'Passt kein Zeitfenster, „Eigene Uhrzeit eingeben“ tippen und Von und Bis wählen, z. B. 15:00 bis 17:00. ' +
-      'Ist eine Zeit schon voll, erscheint ein Hinweis. Buchen geht trotzdem.'],
+      'Passt kein Zeitfenster, „Eigene Uhrzeit eingeben“ tippen und Von und Bis wählen, z. B. 15:00 bis 18:00. ' +
+      'Pro Stunde passt ein Auftrag: In 15:00 bis 18:00 passen also 3 Aufträge. Weitere Aufträge einfach mit ' +
+      'derselben Zeit eintragen. Ist eine Zeit schon voll, erscheint ein Hinweis. Buchen geht trotzdem.'],
     ['Termin bestätigen', 'Nach dem Speichern „Termin per WhatsApp bestätigen“ tippen. WhatsApp öffnet sich mit ' +
       'fertigem Text, nur noch senden. Ohne Telefonnummer öffnet sich stattdessen eine E-Mail. ' +
       'Die Sprache stellen Sie beim Kunden unter „Nachrichtensprache“ ein.'],

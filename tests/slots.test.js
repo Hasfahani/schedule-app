@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { businesses, areaFee } from '../js/businesses.js';
-import { slotsFor, slotLabel, customSlot, addMinutes } from '../js/lib/slots.js';
+import { slotsFor, slotLabel, customSlot, addMinutes, ownCapacity } from '../js/lib/slots.js';
 
 const { fixwerk, plumber } = businesses;
 const day = '2026-12-25';
@@ -52,7 +52,7 @@ test('Own times are checked, counted and flagged outside working hours', () => {
   const jobs = ['08:00', '08:00'].map((slot_start, id) =>
     ({ id, status: 'geplant', appointment_date: day, slot_start, slot_end: '10:00' }));
   assert.deepEqual(customSlot(fixwerk, day, '15:00', '17:00'),
-    { slot_start: '15:00', slot_end: '17:00', count: 0, full: false, outside: false });
+    { slot_start: '15:00', slot_end: '17:00', count: 0, capacity: 2, full: false, outside: false });
   assert.equal(customSlot(fixwerk, day, '09:00', '11:00', jobs).full, true);
   assert.equal(customSlot(fixwerk, day, '09:00', '11:00', jobs, 0).full, false);
   assert.equal(customSlot(fixwerk, day, '10:00', '12:00', jobs).count, 0);
@@ -72,10 +72,37 @@ test('addMinutes keeps the time within the day', () => {
   assert.equal(addMinutes('23:00', 120), '23:59');
 });
 
-test('Back-to-back jobs do not count as two at once', () => {
-  const jobs = [['14:00', '16:00'], ['16:00', '18:00'], ['15:30', '16:30']].map(([slot_start, slot_end], id) =>
-    ({ id, status: 'geplant', appointment_date: day, slot_start, slot_end }));
-  assert.equal(customSlot(fixwerk, day, '15:00', '17:00', jobs.slice(0, 2)).count, 1);
-  assert.equal(customSlot(fixwerk, day, '15:00', '17:00', jobs).count, 2);
-  assert.equal(customSlot(fixwerk, day, '15:00', '17:00', jobs).full, true);
+const booked = times => times.map(([slot_start, slot_end], id) =>
+  ({ id, status: 'geplant', appointment_date: day, slot_start, slot_end }));
+
+test('Jobs that only touch a window at its edge are not counted', () => {
+  const jobs = booked([['14:00', '16:00'], ['16:00', '18:00']]);
+  assert.equal(customSlot(fixwerk, day, '16:00', '18:00', jobs.slice(0, 1)).count, 0);
+  assert.equal(slotsFor(fixwerk, day, jobs)[4].count, 1);
+});
+
+test('An own time holds one job per hour, at least one', () => {
+  assert.equal(ownCapacity(fixwerk, '15:00', '18:00'), 3);
+  assert.equal(ownCapacity(fixwerk, '15:00', '17:00'), 2);
+  assert.equal(ownCapacity(fixwerk, '15:00', '16:30'), 1);
+  assert.equal(ownCapacity(fixwerk, '15:00', '15:30'), 1);
+  assert.equal(ownCapacity(fixwerk, '08:00', '20:00'), 12);
+  assert.equal(ownCapacity(plumber, '08:15', ''), 1);
+});
+
+test('15:00–18:00 takes three jobs before it is full', () => {
+  const two = booked([['15:00', '18:00'], ['15:00', '18:00']]);
+  const three = booked([['15:00', '18:00'], ['15:00', '18:00'], ['15:00', '18:00']]);
+  assert.deepEqual(customSlot(fixwerk, day, '15:00', '18:00', two),
+    { slot_start: '15:00', slot_end: '18:00', count: 2, capacity: 3, full: false, outside: false });
+  assert.equal(customSlot(fixwerk, day, '15:00', '18:00', three).full, true);
+  // Editing one of the three leaves room for itself.
+  assert.equal(customSlot(fixwerk, day, '15:00', '18:00', three, 0).full, false);
+});
+
+test('Every overlapping job counts, also back-to-back hourly ones', () => {
+  const hourly = booked([['15:00', '16:00'], ['16:00', '17:00'], ['17:00', '18:00']]);
+  assert.equal(customSlot(fixwerk, day, '15:00', '18:00', hourly.slice(0, 2)).count, 2);
+  assert.equal(customSlot(fixwerk, day, '15:00', '18:00', hourly).full, true);
+  assert.equal(slotsFor(fixwerk, day, hourly)[4].full, true);
 });

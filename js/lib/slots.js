@@ -13,16 +13,21 @@ export const moved = (before, after) =>
 // Adds minutes to HH:MM and stays within the same day.
 export const addMinutes = (value, n) => time(Math.min(Math.max(minutes(value) + n, 0), 23 * 60 + 59));
 
-// The most booked jobs running at the same moment within [from, to) minutes.
-// A job without an end only holds its start minute.
+// Counts the booked jobs whose time overlaps [from, to) minutes.
+// A job without an end only holds its start minute, so 14–16 and 16–18 do not overlap.
 function overlapping(day, from, to, jobs, excludeId) {
-  const spans = jobs.filter(j => j.id !== excludeId && j.appointment_date === day && j.slot_start &&
+  return jobs.filter(j => j.id !== excludeId && j.appointment_date === day && j.slot_start &&
     !['neu', 'abgesagt'].includes(j.status))
     .map(j => [minutes(j.slot_start), j.slot_end ? minutes(j.slot_end) : minutes(j.slot_start) + 1])
-    .filter(([start, end]) => start < to && end > from);
-  // The busiest moment always begins at the window start or at a job start.
-  const moments = [from, ...spans.map(([start]) => start).filter(start => start > from)];
-  return Math.max(0, ...moments.map(t => spans.filter(([start, end]) => start <= t && end > t).length));
+    .filter(([start, end]) => start < to && end > from).length;
+}
+
+// An own time holds as many jobs as the normal windows per hour (Fixwerk: 2 per 2 h,
+// so 15:00–18:00 holds 3). It always holds at least one, and a time without an end holds the normal number.
+export function ownCapacity(business, start, end) {
+  const { length, capacity } = business.slots;
+  if (!end) return capacity;
+  return Math.max(1, Math.floor((minutes(end) - minutes(start)) * capacity / length));
 }
 
 export function slotsFor(business, day, jobs = [], excludeId) {
@@ -49,5 +54,6 @@ export function customSlot(business, day, start, end, jobs = [], excludeId) {
   const count = overlapping(day, minutes(start), to, jobs, excludeId);
   const hours = business.hours[weekday(day)];
   const outside = !hours || minutes(start) < minutes(hours[0]) || minutes(end || start) > minutes(hours[1]);
-  return { slot_start: start, slot_end: end || null, count, full: count >= business.slots.capacity, outside };
+  const capacity = ownCapacity(business, start, end);
+  return { slot_start: start, slot_end: end || null, count, capacity, full: count >= capacity, outside };
 }

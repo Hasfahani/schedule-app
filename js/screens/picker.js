@@ -32,9 +32,10 @@ export function picker(ctx, job = {}) {
   const until = h('input', { type: 'time', step: 300 });
   const ownToggle = btn([icon('clock'), 'Eigene Uhrzeit eingeben'], () => setOwn(!own), 'own-toggle',
     { 'aria-pressed': 'false', 'aria-expanded': 'false' });
+  const example = business.slots.exact ? 'Zum Beispiel 15:15 Uhr.' : 'Zum Beispiel 15:00 bis 18:00 Uhr.';
+  const room = h('p', { class: 'muted', 'aria-live': 'polite' }, example);
   const ownFields = box('own-time',
-    box('pair', h('label', {}, 'Von', from), !business.slots.exact && h('label', {}, 'Bis', until)),
-    h('p', { class: 'muted' }, business.slots.exact ? 'Zum Beispiel 15:15 Uhr.' : 'Zum Beispiel 15:00 bis 17:00 Uhr.'));
+    box('pair', h('label', {}, 'Von', from), !business.slots.exact && h('label', {}, 'Bis', until)), room);
   ownFields.hidden = true;
 
   const slots = () => slotsFor(business, date, ctx.jobs, job.id);
@@ -58,11 +59,16 @@ export function picker(ctx, job = {}) {
     if (on) ownFields.scrollIntoView({ block: 'nearest' });
   }
   function checkOwn() {
-    if (!own) { alert.textContent = ''; return; }
-    if (!from.value) { alert.textContent = ''; return; }
+    room.textContent = example;
+    if (!own || !from.value) { alert.textContent = ''; return; }
     try {
       const slot = customSlot(business, date, from.value.slice(0, 5), until.value.slice(0, 5), ctx.jobs, job.id);
-      alert.textContent = slot.full ? `Zu dieser Zeit sind schon ${slot.count} Termine geplant. Sie können trotzdem buchen.`
+      // E.g. "Platz für 3 Aufträge, 1 schon geplant, 2 frei."
+      if (slot.slot_end) {
+        room.textContent = `Platz für ${slot.capacity} ${slot.capacity === 1 ? 'Auftrag' : 'Aufträge'}, ` +
+          `${slot.count} schon geplant, ${Math.max(slot.capacity - slot.count, 0)} frei.`;
+      }
+      alert.textContent = slot.full ? `Diese Zeit ist voll (${slot.count} von ${slot.capacity} geplant). Sie können trotzdem buchen.`
         : slot.outside ? 'Außerhalb der Arbeitszeit. Sie können trotzdem buchen.' : '';
     } catch (error) { alert.textContent = error.message; }
   }
