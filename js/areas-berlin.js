@@ -57,3 +57,26 @@ export const berlinAreas = {
   14163: 'Zehlendorf', 14165: 'Zehlendorf', 14167: 'Zehlendorf', 14169: 'Zehlendorf',
   14193: 'Grunewald', 14195: 'Dahlem', 14197: 'Wilmersdorf', 14199: 'Schmargendorf'
 };
+
+// The 12 districts and their Ortsteile (checked with Wikipedia, 2026-12), so an address shows
+// "10711 Berlin (Halensee, Charlottenburg-Wilmersdorf)".
+export const berlinDistricts = {
+  'Mitte': ['Mitte', 'Moabit', 'Tiergarten', 'Wedding', 'Gesundbrunnen'],
+  'Friedrichshain-Kreuzberg': ['Friedrichshain', 'Kreuzberg'],
+  'Pankow': ['Pankow', 'Prenzlauer Berg', 'Weißensee', 'Heinersdorf', 'Buch', 'Karow', 'Französisch Buchholz',
+    'Blankenburg', 'Niederschönhausen', 'Rosenthal', 'Blankenfelde'],
+  'Charlottenburg-Wilmersdorf': ['Charlottenburg', 'Charlottenburg-Nord', 'Wilmersdorf', 'Halensee', 'Westend',
+    'Grunewald', 'Schmargendorf'],
+  'Spandau': ['Spandau', 'Hakenfelde', 'Falkenhagener Feld', 'Staaken', 'Wilhelmstadt', 'Haselhorst', 'Siemensstadt',
+    'Kladow', 'Gatow'],
+  'Steglitz-Zehlendorf': ['Steglitz', 'Lichterfelde', 'Lankwitz', 'Zehlendorf', 'Dahlem', 'Nikolassee',
+    'Schlachtensee', 'Wannsee'],
+  'Tempelhof-Schöneberg': ['Tempelhof', 'Schöneberg', 'Friedenau', 'Mariendorf', 'Marienfelde', 'Lichtenrade'],
+  'Neukölln': ['Neukölln', 'Britz', 'Gropiusstadt', 'Rudow'],
+  'Treptow-Köpenick': ['Alt-Treptow', 'Baumschulenweg', 'Niederschöneweide', 'Oberschöneweide', 'Johannisthal',
+    'Adlershof', 'Altglienicke', 'Bohnsdorf', 'Grünau', 'Schmöckwitz', 'Köpenick', 'Friedrichshagen', 'Rahnsdorf'],
+  'Marzahn-Hellersdorf': ['Marzahn', 'Hellersdorf', 'Biesdorf', 'Kaulsdorf', 'Mahlsdorf'],
+  'Lichtenberg': ['Lichtenberg', 'Rummelsburg', 'Friedrichsfelde', 'Karlshorst', 'Fennpfuhl', 'Hohenschönhausen'],
+  'Reinickendorf': ['Reinickendorf', 'Märkisches Viertel', 'Wittenau', 'Frohnau', 'Hermsdorf', 'Waidmannslust',
+    'Heiligensee', 'Tegel', 'Konradshöhe', 'Borsigwalde']
+};

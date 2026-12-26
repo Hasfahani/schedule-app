@@ -10,10 +10,21 @@ export const address = c => [c.street, [c.zip, c.city].filter(Boolean).join(' ')
 // The Ortsteil of a postcode, if the business has a table for its city.
 export const zipArea = (business, zip) => business.areasByZip?.[String(zip ?? '').trim()] || '';
 
-// For reading: "Sonnenallee 112, 12045 Berlin (Neukölln)". Without a known postcode the
+// The Ortsteil with its district: "Halensee, Charlottenburg-Wilmersdorf". A district that
+// has the same name as the Ortsteil is not repeated.
+export function zipPlace(business, zip) {
+  const area = zipArea(business, zip);
+  const names = area.split(' / ');
+  const all = Object.keys(business.districts || {});
+  const districts = names.map(part => all.find(name => business.districts[name].includes(part)))
+    .filter(name => name && !names.includes(name));
+  return [area, [...new Set(districts)].join(' / ')].filter(Boolean).join(', ');
+}
+
+// For reading: "Müllerstr. 1, 13351 Berlin (Wedding, Mitte)". Without a known postcode the
 // saved area is shown as before.
 export function place(business, c) {
-  const area = zipArea(business, c.zip) || (c.area !== c.city ? c.area : '');
+  const area = zipPlace(business, c.zip) || (c.area !== c.city ? c.area : '');
   const town = [c.zip, c.city].filter(Boolean).join(' ');
   const where = town && area ? town + ' (' + area + ')' : town || area;
   return [c.street, where].filter(Boolean).join(', ');

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { openData } from '../js/data.js';
 import { businesses } from '../js/businesses.js';
 import { checkContact } from '../js/lib/phone.js';
-import { address, place, zipArea, accessOf, accessLine, withAccess, sameStreet, formRecords, formValues, jobNotes, notesChange, manualSource } from '../js/lib/job-form.js';
+import { address, place, zipArea, zipPlace, accessOf, accessLine, withAccess, sameStreet, formRecords, formValues, jobNotes, notesChange, manualSource } from '../js/lib/job-form.js';
 import { toEnquiry } from '../website/planer-enquiry.js';
 
 function demo(business = '') {
@@ -105,7 +105,7 @@ test('A Berlin postcode shows its Ortsteil next to it, only for Fixwerk', () => 
   assert.equal(zipArea(fixwerk, '99999'), '');
   assert.equal(zipArea(businesses.plumber, '13351'), '');
   assert.equal(place(fixwerk, { street: 'Müllerstr. 1', zip: '13351', city: 'Berlin' }),
-    'Müllerstr. 1, 13351 Berlin (Wedding)');
+    'Müllerstr. 1, 13351 Berlin (Wedding, Mitte)');
   // Unknown postcode: an area the website sent still shows, unless it repeats the city.
   assert.equal(place(fixwerk, { street: 'Am Markt 2', zip: '14467', city: 'Potsdam', area: 'Umland' }),
     'Am Markt 2, 14467 Potsdam (Umland)');
@@ -145,4 +145,21 @@ test('The same street is recognised in its different spellings', () => {
   assert.equal(sameStreet('Bernauer Str 7', 'Bernauer Straße 7'), true);
   assert.equal(sameStreet('Bernauer Str. 7', 'Bernauer Straße 9'), false);
   assert.equal(sameStreet('', ''), false);
+});
+
+test('Every Berlin postcode shows its district, once', () => {
+  const show = zip => zipPlace(businesses.fixwerk, zip);
+  assert.equal(show('10711'), 'Halensee, Charlottenburg-Wilmersdorf');
+  assert.equal(show('12555'), 'Köpenick, Treptow-Köpenick');
+  assert.equal(show('13187'), 'Pankow');
+  assert.equal(show('10317'), 'Lichtenberg / Rummelsburg');
+  assert.equal(show('12157'), 'Friedenau / Steglitz, Tempelhof-Schöneberg / Steglitz-Zehlendorf');
+  assert.equal(show('14467'), '');
+  assert.equal(zipPlace(businesses.plumber, '10711'), '');
+  const { areasByZip, districts, areas } = businesses.fixwerk;
+  // Each Ortsteil belongs to exactly one of the 12 districts the business already lists.
+  assert.deepEqual(Object.keys(districts).sort(), [...areas[0].places].sort());
+  for (const name of new Set(Object.values(areasByZip).flatMap(area => area.split(' / ')))) {
+    assert.equal(Object.values(districts).filter(list => list.includes(name)).length, 1, name);
+  }
 });

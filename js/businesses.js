@@ -1,5 +1,5 @@
 import { fixwerkExamples, plumberExamples } from './examples.js';
-import { berlinAreas } from './areas-berlin.js';
+import { berlinAreas, berlinDistricts } from './areas-berlin.js';
 
 const electric = 'Nur Elektrogeräte, keine Gasgeräte';
 const hours = (start, end) => Array.from({ length: 7 }, () => [start, end]);
@@ -36,6 +36,7 @@ const fixwerk = {
   ],
   // Ortsteil shown after the postcode, e.g. "13351 Berlin (Wedding)".
   areasByZip: berlinAreas,
+  districts: berlinDistricts,
   hours: { ...hours('08:00', '20:00'), 0: null },
   // The technician's own windows. They may overlap, and each takes any number of jobs
   // (capacity null). length is the default for an own time he types in.
