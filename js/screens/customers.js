@@ -1,4 +1,4 @@
-import { h, box, btn, span, place, accessLine, accessOf, serviceLine, statusPill, gallery, empty, link, route, call } from '../ui.js';
+import { h, box, btn, span, place, mailTo, accessLine, accessOf, serviceLine, statusPill, gallery, empty, link, route, call } from '../ui.js';
 import { icon } from '../icons.js';
 import { shortDay, today, formatDay } from '../lib/dates.js';
 import { slotLabel } from '../lib/slots.js';
@@ -48,9 +48,9 @@ export function customerPage(ctx, id) {
   return box('stack narrow',
     btn([icon('prev'), 'Kunden'], () => ctx.go('customers'), 'plain back'),
     h('h1', {}, c.name),
-    box('card profile', route(ctx, c, true), call(c, true),
+    box('card profile', route(ctx, c, true), call(ctx, c, true),
       c.phone && link([icon('wa'), 'WhatsApp'], waLink(c.phone), 'plain'),
-      [c.phone && c.email, accessLine(c), accessOf(c.notes).rest].filter(Boolean).map(value => h('p', {}, value))),
+      [c.phone && mailTo(ctx, c), accessLine(c), accessOf(c.notes).rest].filter(Boolean).map(value => typeof value === 'string' ? h('p', {}, value) : value)),
     btn([icon('plus'), 'Neuer Auftrag für diesen Kunden'], () => ctx.form({}, c), 'solid'),
     h('h2', {}, 'Aufträge'),
     box('history', jobs.map(j => box('history-row',

@@ -1,6 +1,6 @@
 import { icon } from './icons.js';
 import { waLink, mailLink, displayPhone } from './lib/phone.js';
-import { message } from './lib/templates.js';
+import { message, subject } from './lib/templates.js';
 import { slotLabel, byTime } from './lib/slots.js';
 import { address, place, accessLine, accessOf } from './lib/job-form.js';
 
@@ -38,14 +38,27 @@ export function whatsapp(ctx, job, kind, label, cls, onclick) {
   const customer = ctx.customer(job.customer_id);
   const text = kind ? message(ctx.business, kind, customer, job) : '';
   const wa = waLink(customer.phone, text);
-  // Without a message, call() already offers the plain email link.
-  const mail = !wa && kind && mailLink(customer.email, ctx.business.name, text);
-  if (!wa && !mail) return null;
-  const action = wa ? link([icon('wa'), label], wa, cls, onclick)
-    : link([icon('mail'), label.replace('WhatsApp', 'E-Mail')], mail, cls, onclick);
+  if (!wa) return email(ctx, job, kind, label.replace('WhatsApp', 'E-Mail'), cls, onclick);
+  const action = link([icon('wa'), label], wa, cls, onclick);
   if (onclick) action.dataset.write = '';
   return action;
 }
+
+// The same message by email, with a subject. Without a message, call() and mailTo()
+// already offer the plain email link.
+export function email(ctx, job, kind, label, cls, onclick) {
+  const customer = ctx.customer(job.customer_id);
+  const mail = kind && mailLink(customer.email, subject(ctx.business, kind, customer, job),
+    message(ctx.business, kind, customer, job));
+  if (!mail) return null;
+  const action = link([icon('mail'), label], mail, cls, onclick);
+  if (onclick) action.dataset.write = '';
+  return action;
+}
+
+// The customer's email address, ready to tap.
+export const mailTo = (ctx, customer) => customer.email &&
+  link([icon('mail'), customer.email], mailLink(customer.email, subject(ctx.business, null, customer)), 'plain mail-to');
 
 
 const symbols = { neu: 'inbox', geplant: 'calendar', warten_auf_teil: 'part', erledigt: 'done', abgesagt: 'close' };
@@ -79,9 +92,9 @@ export function route(ctx, customer, full = false) {
     'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(target), full ? 'plain address' : '');
 }
 
-export function call(customer, full = false) {
+export function call(ctx, customer, full = false) {
   if (!customer.phone) {
-    const mail = mailLink(customer.email);
+    const mail = mailLink(customer.email, subject(ctx.business, null, customer));
     return mail && h('a', { href: mail, class: full ? 'plain' : '' }, icon('mail'), full ? customer.email : 'E-Mail');
   }
   return h('a', { href: 'tel:' + customer.phone, class: full ? 'plain' : '' },

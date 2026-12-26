@@ -29,7 +29,7 @@ function nextCard(ctx, job) {
         where(ctx, c, 'Adresse fehlt'),
         serviceLine(ctx, job), jobNotes(job) && span('problem', jobNotes(job)))
     ], () => ctx.detail(job.id), 'overview plain'),
-    box('shortcuts', call(c), whatsapp(ctx, job, null, 'WhatsApp'), route(ctx, c)),
+    box('shortcuts', call(ctx, c), whatsapp(ctx, job, null, 'WhatsApp'), route(ctx, c)),
     box('pair', whatsapp(ctx, job, 'onTheWay', 'Bin unterwegs', 'solid'),
       btn([icon('done'), 'Erledigt'], () => ctx.changeStatus(job, { status: 'erledigt' }), 'soft', { 'data-write': true })));
 }

@@ -41,7 +41,7 @@ export function settings(ctx) {
       'und darunter, wer. Passt kein Zeitfenster, „Eigene Uhrzeit eingeben“ tippen und Von und Bis wählen. ' +
       'Schon genutzte eigene Zeiten erscheinen als eigene Knöpfe, der nächste Kunde kommt mit einem Tipp dazu.'],
     ['Termin bestätigen', 'Nach dem Speichern „Termin per WhatsApp bestätigen“ tippen. WhatsApp öffnet sich mit ' +
-      'fertigem Text, nur noch senden. Ohne Telefonnummer öffnet sich stattdessen eine E-Mail.'],
+      'fertigem Text, nur noch senden. Hat der Kunde nur eine E-Mail-Adresse geschickt, öffnet sich stattdessen eine fertige E-Mail. Hat er beides, geht auch „Lieber per E-Mail bestätigen“.'],
     ['Der Arbeitstag', '„Heute“ zeigt alle Termine nach Uhrzeit. Mit den Pfeilen oben oder einem Tipp auf das Datum ' +
       'sehen Sie andere Tage. Im Auftrag stehen „Anrufen“, „WhatsApp“ und „Route“ ganz oben. Unter ' +
       '„Erinnerungen für morgen“ mit „Erinnern“ die Kunden von morgen benachrichtigen.'],

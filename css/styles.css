@@ -415,3 +415,6 @@ button:disabled, a[aria-disabled=true] {
 /* Floor, building and doorbell under the address: what he needs at the door. */
 .access { display: block; padding-left: calc(var(--s4) + var(--s1)); font-weight: 600; }
 .visit .access { font-size: var(--caption); }
+
+/* The customer's email under the address; long ones wrap instead of running out. */
+.info .mail-to, .profile .mail-to { min-height: var(--target); display: flex; align-items: center; justify-content: flex-start; gap: var(--s1); overflow-wrap: anywhere; }

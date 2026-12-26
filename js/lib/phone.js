@@ -29,7 +29,7 @@ export function checkContact(values) {
 export function mailLink(email, subject = '', text = '') {
   const address = normalizeEmail(email);
   if (!address) return '';
-  const query = [subject && 'subject=' + encodeURIComponent(subject), text && 'body=' + encodeURIComponent(text)]
+  const query = [subject && 'subject=' + encodeURIComponent(subject), text && 'body=' + encodeURIComponent(text.replace(/\r?\n/g, '\r\n'))]
     .filter(Boolean).join('&');
   return 'mailto:' + encodeURIComponent(address).replace('%40', '@') + (query ? '?' + query : '');
 }

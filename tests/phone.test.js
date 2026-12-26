@@ -29,5 +29,5 @@ test('Email links encode subject and message and need a valid address', () => {
   assert.equal(mailLink('kaputt', 'S', 'T'), '');
   assert.equal(mailLink('eva@example.invalid'), 'mailto:eva@example.invalid');
   assert.equal(mailLink('eva@example.invalid', 'Fixwerk & Co', 'Termin am 2.1. um 10:00?\nGruß'),
-    'mailto:eva@example.invalid?subject=Fixwerk%20%26%20Co&body=Termin%20am%202.1.%20um%2010%3A00%3F%0AGru%C3%9F');
+    'mailto:eva@example.invalid?subject=Fixwerk%20%26%20Co&body=Termin%20am%202.1.%20um%2010%3A00%3F%0D%0AGru%C3%9F');
 });

@@ -1,4 +1,4 @@
-import { h, box, btn, span, serviceLine, call, route, gallery, statusPill, whatsapp, landingPage, where } from '../ui.js';
+import { h, box, btn, span, serviceLine, call, route, gallery, statusPill, whatsapp, landingPage, where, email, mailTo } from '../ui.js';
 import { syncNetwork } from '../network.js';
 import { icon } from '../icons.js';
 import { shortDay } from '../lib/dates.js';
@@ -48,8 +48,8 @@ export function detail(ctx, job, preview) {
 
   const when = job.appointment_date && shortDay(job.appointment_date) + ' · ' + slotLabel(job) + ' Uhr';
   el.append(box('info', box('line', statusPill(job.status)), when && h('h3', { class: 'when' }, when),
-    serviceLine(ctx, job), where(ctx, c), landingPage(job)));
-  el.append(box('shortcuts', call(c), whatsapp(ctx, job, null, 'WhatsApp'), route(ctx, c)));
+    serviceLine(ctx, job), where(ctx, c), mailTo(ctx, c), landingPage(job)));
+  el.append(box('shortcuts', call(ctx, c), whatsapp(ctx, job, null, 'WhatsApp'), route(ctx, c)));
   el.append(h('label', {}, 'Notizen ', noteState, work));
 
   const assignment = picker(ctx, job);
@@ -75,7 +75,9 @@ export function detail(ctx, job, preview) {
   if (fresh) el.append(assignment.el);
   if (preview) {
     el.append(box('stack', h('h3', {}, 'Nachricht an den Kunden'),
-      h('p', { class: 'message' }, message(ctx.business, 'confirmation', c, job))));
+      h('p', { class: 'message' }, message(ctx.business, 'confirmation', c, job)),
+      // With a phone the big button is WhatsApp; email stays possible.
+      c.phone && email(ctx, job, 'confirmation', 'Lieber per E-Mail bestätigen', 'soft')));
   }
   const photos = box('stack', gallery(ctx, job.id));
   el.append(photos);
@@ -99,6 +101,7 @@ export function detail(ctx, job, preview) {
   const change = (symbol, label, changes) => btn([icon(symbol), label], () => save(changes), '', { 'data-write': true });
   const list = box('more-list',
     scheduled && !preview && whatsapp(ctx, job, 'confirmation', 'Termin per WhatsApp bestätigen'),
+    scheduled && !preview && c.phone && email(ctx, job, 'confirmation', 'Termin per E-Mail bestätigen'),
     !fresh && booking,
     photoInput(true), photoInput(false),
     btn([icon('edit'), 'Auftrag bearbeiten'], () => ctx.run(async () => {
