@@ -1,4 +1,4 @@
-import { h, box, btn, span, jobsOn, empty, whatsapp, serviceLine, timeline, call, route, address } from '../ui.js';
+import { h, box, btn, span, jobsOn, empty, whatsapp, serviceLine, timeline, call, route, where } from '../ui.js';
 import { icon } from '../icons.js';
 import { addDays, shortDay, today, berlinTime, dayTitle } from '../lib/dates.js';
 import { slotLabel, slotsFor } from '../lib/slots.js';
@@ -26,7 +26,7 @@ function nextCard(ctx, job) {
         span('window', slotLabel(job), span('unit', ' Uhr')))),
       span('description',
         h('strong', {}, c.name),
-        span('location', icon('pin'), address(c) || 'Adresse fehlt'),
+        where(ctx, c, 'Adresse fehlt'),
         serviceLine(ctx, job), jobNotes(job) && span('problem', jobNotes(job)))
     ], () => ctx.detail(job.id), 'overview plain'),
     box('shortcuts', call(c), whatsapp(ctx, job, null, 'WhatsApp'), route(ctx, c)),

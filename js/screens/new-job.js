@@ -1,6 +1,6 @@
 import { icon } from '../icons.js';
 import { checkContact, displayPhone, normalizePhone } from '../lib/phone.js';
-import { formValues, formRecords } from '../lib/job-form.js';
+import { formValues, formRecords, houses, accessOf, sameStreet } from '../lib/job-form.js';
 import { parseMessage } from '../lib/whatsapp.js';
 import { h, box, btn, span } from '../ui.js';
 import { picker } from './picker.js';
@@ -23,12 +23,14 @@ function chips(name, title, items, current, onPick) {
   return { el: h('fieldset', {}, h('legend', {}, title), value, box('chips', buttons)), select };
 }
 
-// Name, phone, address, email, appliance, appointment and notes. Nothing else.
+// Name, phone, address with floor and doorbell, email, appliance, appointment and notes.
 export function jobForm(ctx, job = {}, initial = {}) {
   const { business } = ctx;
   const start = formValues(business, job, initial);
   const form = h('form', { class: 'stack' });
   let customerId = initial.id;
+  // The customer's saved notes hold floor, building and bell (see job-form.js).
+  let customerNotes = initial.notes || '';
   const match = box('match');
   const hint = h('p', { class: 'warning' });
   const hintFor = value => { hint.textContent = business.services.find(s => s.name === value)?.hint || ''; };
@@ -38,6 +40,8 @@ export function jobForm(ctx, job = {}, initial = {}) {
     autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'next' });
   const notes = h('textarea', { name: 'notes', rows: 3, placeholder: 'Problem, Hinweise, ausgeführte Arbeiten …' }, start.notes);
   const service = chips('service', business.serviceLabel, business.services, start.service, hintFor);
+  const house = chips('house', 'Haus', houses.map(name => ({ name })), start.house, () => {});
+  house.el.classList.add('house');
   // The phone is required. Only a customer reached by email, like some website enquiries, may go without.
   const needPhone = () => { phone.required = !email.value.trim(); };
   needPhone();
@@ -52,6 +56,9 @@ export function jobForm(ctx, job = {}, initial = {}) {
     field('street', 'Straße und Hausnummer', start.street, { autocomplete: 'address-line1', ...words }),
     box('pair', field('zip', 'PLZ', start.zip, { inputmode: 'numeric', autocomplete: 'postal-code', maxlength: 10, enterkeyhint: 'next' }),
       field('city', 'Ort', start.city, { autocomplete: 'address-level2', ...words })),
+    box('pair', field('floor', 'Etage', start.floor, { placeholder: 'z. B. 2. OG', enterkeyhint: 'next' }),
+      field('bell', 'Klingel', start.bell, { placeholder: 'Name', ...words })),
+    house.el,
     label('E-Mail (optional)', email),
     service.el, hint,
     appointment.el,
@@ -79,13 +86,18 @@ export function jobForm(ctx, job = {}, initial = {}) {
     function fill(message) {
       const found = parseMessage(business, message);
       const filled = [];
-      const fields = [['name', 'Name'], ['phone', 'Telefon'], ['street', 'Straße'], ['zip', 'PLZ'], ['city', 'Ort'], ['email', 'E-Mail']];
+      const fields = [['name', 'Name'], ['phone', 'Telefon'], ['street', 'Straße'], ['zip', 'PLZ'], ['city', 'Ort'],
+        ['floor', 'Etage'], ['bell', 'Klingel'], ['email', 'E-Mail']];
       for (const [key, title] of fields) {
         const input = get(key);
         const empty = !input.value.trim() || (key === 'city' && input.value === start.city);
         if (!found[key] || !empty) continue;
         input.value = key === 'phone' ? displayPhone(found.phone) : found[key];
         filled.push(title);
+      }
+      if (found.house && !get('house').value) {
+        house.select(found.house);
+        filled.push('Haus');
       }
       if (found.service && !get('service').value) {
         service.select(found.service);
@@ -114,9 +126,17 @@ export function jobForm(ctx, job = {}, initial = {}) {
     if (!existing || customerId === existing.id || normalizePhone(phone.value) !== number) return;
     match.append(btn(existing.name + ' übernehmen', () => {
       customerId = existing.id;
+      const sameHome = sameStreet(get('street').value, existing.street);
       for (const key of ['name', 'phone', 'street', 'zip', 'city', 'email']) {
         get(key).value = key === 'phone' ? displayPhone(existing.phone) : existing[key] || '';
       }
+      customerNotes = existing.notes || '';
+      const saved = accessOf(customerNotes);
+      // At the same address a floor or bell from the new message fills what was not saved yet.
+      const keep = key => saved[key] || (sameHome ? get(key).value : '');
+      get('floor').value = keep('floor');
+      get('bell').value = keep('bell');
+      house.select(keep('house'));
       needPhone();
       match.replaceChildren(span('tag', 'Kundendaten übernommen'));
     }, 'soft'));
@@ -130,7 +150,7 @@ export function jobForm(ctx, job = {}, initial = {}) {
     ctx.run(async () => {
       const values = Object.fromEntries(new FormData(form));
       const date = appointment.chosen() ? appointment.value() : null;
-      const records = formRecords(job, customerId, values, date);
+      const records = formRecords(job, customerId, values, date, customerNotes);
       checkContact(records.customer);
       form.inert = true;
       try {
@@ -139,6 +159,7 @@ export function jobForm(ctx, job = {}, initial = {}) {
         const wasEdit = Boolean(job.id);
         job = { ...job, id: saved.id };
         customerId = saved.customer_id;
+        customerNotes = records.customer.notes ?? customerNotes;
         await ctx.refresh();
         if (!form.isConnected) return;
         ctx.dirty = false;

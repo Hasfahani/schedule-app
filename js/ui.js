@@ -2,9 +2,9 @@ import { icon } from './icons.js';
 import { waLink, mailLink, displayPhone } from './lib/phone.js';
 import { message } from './lib/templates.js';
 import { slotLabel, byTime } from './lib/slots.js';
-import { address } from './lib/job-form.js';
+import { address, place, accessLine, accessOf } from './lib/job-form.js';
 
-export { address };
+export { address, place, accessLine, accessOf };
 
 export const statuses = {
   neu: 'Neu', geplant: 'Geplant', warten_auf_teil: 'Wartet auf Teil',
@@ -65,11 +65,18 @@ export function landingPage(job) {
   }
 }
 
+// The address with its Ortsteil, and below it floor, building and doorbell if known.
+export function where(ctx, c, missing = '') {
+  const text = place(ctx.business, c) || missing;
+  return [text && span('location', icon('pin'), text), accessLine(c) && span('access', accessLine(c))];
+}
+
 export function route(ctx, customer, full = false) {
-  const place = address(customer);
-  if (!place) return full ? null : btn([icon('route'), 'Route'], () => ctx.notify('Bitte zuerst die Adresse ergänzen.'));
-  return link([icon(full ? 'pin' : 'route'), full ? place : 'Route'],
-    'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(place), full ? 'plain address' : '');
+  // Maps get the plain address, people also see the Ortsteil.
+  const target = address(customer);
+  if (!target) return full ? null : btn([icon('route'), 'Route'], () => ctx.notify('Bitte zuerst die Adresse ergänzen.'));
+  return link([icon(full ? 'pin' : 'route'), full ? place(ctx.business, customer) : 'Route'],
+    'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(target), full ? 'plain address' : '');
 }
 
 export function call(customer, full = false) {
@@ -83,7 +90,7 @@ export function call(customer, full = false) {
 
 export function serviceLine(ctx, job) {
   const service = ctx.business.services.find(s => s.name === job.service);
-  return span('service', [job.service, job.brand].filter(Boolean).join(' · ') || 'Leistung offen',
+  return span('service', [job.service, job.brand].filter(Boolean).join(' · ') || (ctx.business.serviceLabel || 'Leistung') + ' offen',
     service?.highValue && span('premium', icon('star'), 'Premium'));
 }
 
@@ -102,7 +109,7 @@ export function timeline(ctx, jobs) {
       const c = ctx.customer(job.customer_id);
       return btn([
         span('line', h('strong', {}, c.name), icon('next')),
-        address(c) && span('location', icon('pin'), address(c)),
+        where(ctx, c),
         serviceLine(ctx, job),
         span('line', statusPill(job.status))
       ], () => ctx.detail(job.id), 'visit card');

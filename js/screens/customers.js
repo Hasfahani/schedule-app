@@ -1,14 +1,14 @@
-import { h, box, btn, span, address, serviceLine, statusPill, gallery, empty, link, route, call } from '../ui.js';
+import { h, box, btn, span, place, accessLine, accessOf, serviceLine, statusPill, gallery, empty, link, route, call } from '../ui.js';
 import { icon } from '../icons.js';
 import { shortDay, today, formatDay } from '../lib/dates.js';
 import { slotLabel } from '../lib/slots.js';
 import { normalizePhone, waLink } from '../lib/phone.js';
-import { jobNotes } from '../lib/job-form.js';
+import { jobNotes, zipArea } from '../lib/job-form.js';
 
 const date = job => job.appointment_date || today(new Date(job.created_at));
 
 export function customers(ctx) {
-  const search = h('input', { type: 'search', placeholder: 'Name, Telefon, E-Mail oder Straße', 'aria-label': 'Kunden suchen', value: ctx.query });
+  const search = h('input', { type: 'search', placeholder: 'Name, Telefon, Straße oder Ortsteil', 'aria-label': 'Kunden suchen', value: ctx.query });
   const list = box('list card');
   const latest = new Map();
   for (const j of ctx.jobs) {
@@ -24,14 +24,14 @@ export function customers(ctx) {
     // Email-only customers have no phone.
     const found = ctx.customers.filter(c => {
       const phone = c.phone || '';
-      return [c.name, c.street, phone, c.email].some(v => (v || '').toLowerCase().includes(term)) ||
+      return [c.name, c.street, phone, c.email, c.zip, zipArea(ctx.business, c.zip)].some(v => (v || '').toLowerCase().includes(term)) ||
         (digits && phone && (phone.includes(digits) || ('0' + phone.slice(3)).includes(digits) ||
           phone === normalizePhone(term)));
     }).sort((a, b) => a.name.localeCompare(b.name, 'de'));
     list.replaceChildren(...found.map(c => {
       const job = latest.get(c.id);
       return btn([span('column', h('strong', {}, c.name),
-        span('muted', address(c) || 'Adresse fehlt'),
+        span('muted', place(ctx.business, c) || 'Adresse fehlt'),
         job && span('caption', [job.service, job.brand].filter(Boolean).join(' · '))),
       icon('next')], () => ctx.showCustomer(c.id), 'plain customer-row');
     }));
@@ -50,7 +50,7 @@ export function customerPage(ctx, id) {
     h('h1', {}, c.name),
     box('card profile', route(ctx, c, true), call(c, true),
       c.phone && link([icon('wa'), 'WhatsApp'], waLink(c.phone), 'plain'),
-      [c.phone && c.email, c.notes].filter(Boolean).map(value => h('p', {}, value))),
+      [c.phone && c.email, accessLine(c), accessOf(c.notes).rest].filter(Boolean).map(value => h('p', {}, value))),
     btn([icon('plus'), 'Neuer Auftrag für diesen Kunden'], () => ctx.form({}, c), 'solid'),
     h('h2', {}, 'Aufträge'),
     box('history', jobs.map(j => box('history-row',

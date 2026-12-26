@@ -1,4 +1,4 @@
-import { h, box, btn, span, serviceLine, call, route, gallery, statusPill, whatsapp, landingPage, address } from '../ui.js';
+import { h, box, btn, span, serviceLine, call, route, gallery, statusPill, whatsapp, landingPage, where } from '../ui.js';
 import { syncNetwork } from '../network.js';
 import { icon } from '../icons.js';
 import { shortDay } from '../lib/dates.js';
@@ -48,7 +48,7 @@ export function detail(ctx, job, preview) {
 
   const when = job.appointment_date && shortDay(job.appointment_date) + ' · ' + slotLabel(job) + ' Uhr';
   el.append(box('info', box('line', statusPill(job.status)), when && h('h3', { class: 'when' }, when),
-    serviceLine(ctx, job), address(c) && span('location', icon('pin'), address(c)), landingPage(job)));
+    serviceLine(ctx, job), where(ctx, c), landingPage(job)));
   el.append(box('shortcuts', call(c), whatsapp(ctx, job, null, 'WhatsApp'), route(ctx, c)));
   el.append(h('label', {}, 'Notizen ', noteState, work));
 

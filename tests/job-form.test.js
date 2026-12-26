@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { openData } from '../js/data.js';
 import { businesses } from '../js/businesses.js';
 import { checkContact } from '../js/lib/phone.js';
-import { address, formRecords, formValues, jobNotes, notesChange, manualSource } from '../js/lib/job-form.js';
+import { address, place, zipArea, accessOf, accessLine, withAccess, sameStreet, formRecords, formValues, jobNotes, notesChange, manualSource } from '../js/lib/job-form.js';
 import { toEnquiry } from '../website/planer-enquiry.js';
 
 function demo(business = '') {
@@ -92,8 +92,57 @@ test('A website enquiry still shows name, phone, address and notes', async () =>
   const shown = formValues(businesses.fixwerk, job, customer);
   assert.deepEqual(shown, {
     name: 'Lena Fischer', phone: '030 123 45 67', street: 'Teltower Damm 5', zip: '14169', city: 'Berlin',
-    email: '', service: 'Geschirrspüler', notes: 'Läuft aus'
+    email: '', floor: '', house: '', bell: '', service: 'Geschirrspüler', notes: 'Läuft aus'
   });
   assert.equal(address(customer), 'Teltower Damm 5, 14169 Berlin, Steglitz-Zehlendorf');
   assert.equal(jobNotes(job), 'Läuft aus');
+});
+
+test('A Berlin postcode shows its Ortsteil next to it, only for Fixwerk', () => {
+  const fixwerk = businesses.fixwerk;
+  assert.equal(zipArea(fixwerk, '13351'), 'Wedding');
+  assert.equal(zipArea(fixwerk, ' 12045 '), 'Neukölln');
+  assert.equal(zipArea(fixwerk, '99999'), '');
+  assert.equal(zipArea(businesses.plumber, '13351'), '');
+  assert.equal(place(fixwerk, { street: 'Müllerstr. 1', zip: '13351', city: 'Berlin' }),
+    'Müllerstr. 1, 13351 Berlin (Wedding)');
+  // Unknown postcode: an area the website sent still shows, unless it repeats the city.
+  assert.equal(place(fixwerk, { street: 'Am Markt 2', zip: '14467', city: 'Potsdam', area: 'Umland' }),
+    'Am Markt 2, 14467 Potsdam (Umland)');
+  assert.equal(place(fixwerk, { zip: '14467', city: 'Potsdam', area: 'Potsdam' }), '14467 Potsdam');
+  assert.equal(place(businesses.plumber, { street: 'Ring 3', zip: '50667', city: 'Köln' }), 'Ring 3, 50667 Köln');
+  assert.equal(place(fixwerk, {}), '');
+  // The map link keeps the plain address without the Ortsteil.
+  assert.equal(address({ street: 'Müllerstr. 1', zip: '13351', city: 'Berlin' }).includes('Wedding'), false);
+});
+
+test('Every Berlin postcode in the table is a 5-digit 1xxxx code with a name', async () => {
+  const { berlinAreas } = await import('../js/areas-berlin.js');
+  const entries = Object.entries(berlinAreas);
+  assert.equal(entries.length, 190);
+  for (const [zip, name] of entries) {
+    assert.match(zip, /^1[0-4]\d{3}$/);
+    assert.ok(name.trim().length > 2, zip);
+  }
+});
+
+test('Floor, building and bell are saved as lines in the customer notes, other notes stay', () => {
+  const notes = withAccess('Hund im Flur', { floor: '2. OG', house: 'Hinterhaus', bell: 'Sharma' });
+  assert.equal(notes, 'Etage: 2. OG\nHaus: Hinterhaus\nKlingel: Sharma\nHund im Flur');
+  assert.deepEqual(accessOf(notes), { floor: '2. OG', house: 'Hinterhaus', bell: 'Sharma', rest: 'Hund im Flur' });
+  assert.equal(accessLine({ notes }), '2. OG · Hinterhaus · Klingel: Sharma');
+  assert.equal(accessLine({ notes: 'Hund im Flur' }), '');
+  assert.equal(withAccess(notes, { floor: '', house: '', bell: '' }), 'Hund im Flur');
+  const values = { name: 'A', phone: '0176 12345678', floor: '2. OG', house: 'Hinterhaus', bell: 'Sharma' };
+  // Unchanged: the notes are not sent, so the saved ones stay as they are.
+  assert.equal('notes' in formRecords({ id: 'j' }, 'c', values, null, notes).customer, false);
+  assert.equal(formRecords({}, undefined, { ...values, bell: 'Kaya' }, null, notes).customer.notes,
+    'Etage: 2. OG\nHaus: Hinterhaus\nKlingel: Kaya\nHund im Flur');
+  assert.equal('notes' in formRecords({}, undefined, { name: 'A', phone: '0176 12345678' }, null).customer, false);
+});
+
+test('The same street is recognised in its different spellings', () => {
+  assert.equal(sameStreet('Bernauer Str 7', 'Bernauer Straße 7'), true);
+  assert.equal(sameStreet('Bernauer Str. 7', 'Bernauer Straße 9'), false);
+  assert.equal(sameStreet('', ''), false);
 });

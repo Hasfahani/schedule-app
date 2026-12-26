@@ -411,3 +411,7 @@ nav:empty, #bar:empty { display: none; }
 button:disabled, a[aria-disabled=true] {
   background: var(--bg); color: var(--muted); cursor: not-allowed; transform: none;
 }
+
+/* Floor, building and doorbell under the address: what he needs at the door. */
+.access { display: block; padding-left: calc(var(--s4) + var(--s1)); font-weight: 600; }
+.visit .access { font-size: var(--caption); }
