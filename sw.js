@@ -1,5 +1,5 @@
 const prefix = 'schedule-shell-';
-const cacheName = prefix + 'v20';
+const cacheName = prefix + 'v21';
 // The app folder: / at a domain root, /schedule-app/ on GitHub Pages.
 const base = new URL('./', self.location).pathname;
 const shell = [

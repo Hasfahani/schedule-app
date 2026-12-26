@@ -17,7 +17,7 @@ const fixwerk = {
   serviceLabel: 'Gerät',
   // words: what customers write for a service, so a pasted WhatsApp message picks it.
   services: [
-    { name: 'Waschmaschine', en: 'Washing machine', words: ['waschmaschine', 'washing machine', 'washer'] },
+    { name: 'Waschmaschine', en: 'Washing machine', words: ['waschmaschine', 'washing machine', 'washer', 'waschtrockner'] },
     { name: 'Geschirrspüler', en: 'Dishwasher', words: ['geschirrspüler', 'spülmaschine', 'spüli', 'dishwasher'] },
     { name: 'Backofen', en: 'Oven', hint: electric, words: ['backofen', 'ofen', 'oven'] },
     { name: 'Herd/Kochfeld', en: 'Cooker/hob', hint: electric, words: ['herd', 'kochfeld', 'ceranfeld', 'induktion', 'cooker', 'stove', 'hob'] },

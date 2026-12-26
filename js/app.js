@@ -254,14 +254,22 @@ async function start() {
     }
   }
   setInterval(checkDate, 60000);
-  // A new version took over: load it when the app is opened again, never over open input.
+  // A new version took over: load it as soon as nothing is open or being typed.
   let updated = false;
   if (navigator.serviceWorker?.controller) {
-    navigator.serviceWorker.addEventListener('controllerchange', () => { updated = true; });
+    navigator.serviceWorker.addEventListener('controllerchange', () => { updated = true; applyUpdate(); });
   }
+  function applyUpdate() {
+    if (!updated || ctx.dirty || dialog.open || document.activeElement?.matches('input, textarea')) return false;
+    location.reload();
+    return true;
+  }
+  setInterval(applyUpdate, 5000);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
-    if (updated && !ctx.dirty && !dialog.open) { location.reload(); return; }
+    if (applyUpdate()) return;
+    // An app left open for days also looks for a new version.
+    navigator.serviceWorker?.getRegistration().then(found => found?.update()).catch(() => {});
     if (!ctx.demo && current === today()) run(() => ctx.refresh());
     else checkDate();
   });

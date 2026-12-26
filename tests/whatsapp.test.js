@@ -172,3 +172,17 @@ test('A name without a label, above or before the street, is found', () => {
   assert.equal(name('Bosch Waschmaschine\nSonnenallee 112'), '');
   assert.equal(name('Berlin Mitte\nSonnenallee 112, 12045 Berlin'), '');
 });
+
+test('The same address is read however WhatsApp copies it', () => {
+  const text = 'Hey, here are the details:\n\nPeter Beispiel\nBernauer Straße 7\n13355 Berlin\nGermany';
+  const copies = [text, text.replace(/\n/g, '\r\n'), text.replace(/ /g, '\u00a0'), text.replace(/\n/g, '\n\u200e'),
+    text.replace(/\n/g, '\u2028'), text.normalize('NFD'), text.replace(/\n+/g, ' '),
+    '[13:20, 26.12.2026] Fixwerk: ' + text, '[1:20 PM, 12/26/2026] Chef: ' + text, '\u200e[26.12.26, 13:20:05] Chef: ' + text];
+  for (const copy of copies) {
+    const found = parseMessage(fixwerk, copy);
+    assert.deepEqual([found.name, found.street, found.zip, found.city],
+      ['Peter Beispiel', 'Bernauer Straße 7', '13355', 'Berlin'], JSON.stringify(copy));
+  }
+  const web = parseMessage(fixwerk, '[13:20, 26.12.2026] Fixwerk: Ihre Adresse?\n[13:21, 26.12.2026] +49 176 12345678: Sonnenallee 112');
+  assert.deepEqual([web.phone, web.notes], ['+4917612345678', 'Sonnenallee 112']);
+});
